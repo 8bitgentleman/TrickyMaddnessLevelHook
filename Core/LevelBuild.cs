@@ -58,9 +58,11 @@ namespace TrickyMaddnessLevelHook
             SetGameField(fSnowflakes, "LevelManager.snowflakes", levelManager, new GameObject("Temp")); //FIX to get all snowflakes and apply
 
             //Create UI Hooks
-            var TempObject = GetGameField(fSpeedLabel, "LevelManager.speedLabel", levelManager) as TextMeshProUGUI;
+            var playerView = GetGameField(fPlayerViewPrefab, "LevelManager.playerViewPrefab", levelManager) as PlayerView;
+            var hud = playerView == null ? null : GetGameField(fHudPrefab, "PlayerView.hudPrefab", playerView) as PlayerHUD;
+            var TempObject = hud == null ? null : GetGameField(fSpeedLabel, "PlayerHUD.speedLabel", hud) as TextMeshProUGUI;
             var CanvasObjects = FindObjectsByType(typeof(MakerCanvas), FindObjectsSortMode.None) as MakerCanvas[];
-            for (int i = 0; i < CanvasObjects.Length; i++)
+            for (int i = 0; TempObject != null && i < CanvasObjects.Length; i++)
             {
                 GameObject gameObject1 = Instantiate(TempObject.transform.gameObject, levelManager.transform.GetChild(0));
                 gameObject1.SetActive(true);

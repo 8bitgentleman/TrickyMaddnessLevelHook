@@ -54,7 +54,7 @@ namespace TrickyMaddnessLevelHook
                     tr.Field("endEvent").SetValue(Activator.CreateInstance(wwiseEventType));
                     // Start() would set these anyway; set them here too in case a rider is
                     // already inside the box when physics wakes up before Start runs.
-                    tr.Field("m_animation").SetValue(taGO.GetComponent<Animation>());
+                    tr.Field("animation").SetValue(taGO.GetComponent<Animation>());   // m_animation before TM 27171580
                     tr.Field("audioLocation1").SetValue(taGO);
                     tr.Field("audioLocation2").SetValue(taGO);
                     taAttached++;

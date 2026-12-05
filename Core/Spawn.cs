@@ -224,7 +224,7 @@ namespace TrickyMaddnessLevelHook
             // race's list, so the count is only meaningful in Race. A lone rider
             // sits at -5.25 + 1.5*3 = -0.75, which is a bay when gateX is 0.
             float gateX = 0f;   // lone rider at slot 3 (x = -0.75) => the -0.75 bay
-            if (menuManager != null && menuManager.GetMode() == MenuManager.Mode.Race)
+            if (menuManager != null && menuManager.mode == MenuManager.Mode.Race)
             {
                 var racers = menuManager.racerEntries;
                 int lanes = racers != null ? racers.Count : 0;

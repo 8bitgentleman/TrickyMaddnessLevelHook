@@ -686,7 +686,7 @@ namespace TrickyMaddnessLevelHook
             {
                 TempRaceLine = TempMakerRaceLine.gameObject.AddComponent<RaceLine>();
 
-                TempRaceLine.m_points = new List<RaceLine.Point>();
+                TempRaceLine.points = new List<RaceLine.Point>();
 
                 for (int i = 0;i < TempMakerRaceLine.m_points.Count;i++)
                 {
@@ -694,7 +694,7 @@ namespace TrickyMaddnessLevelHook
 
                     RaceLinePoint.position = TempMakerRaceLine.m_points[i];
 
-                    TempRaceLine.m_points.Add(RaceLinePoint);
+                    TempRaceLine.points.Add(RaceLinePoint);
                 }
 
                 TempRaceLine.CalculateSegments();

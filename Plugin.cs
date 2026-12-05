@@ -21,7 +21,9 @@ namespace TrickyMaddnessLevelHook
     {
         public static Harmony harmony;
 
-        public static MenuManager menuManager;
+        // Read live rather than cached: the game re-creates MenuManager, and the old
+        // cache was only ever filled by the RegisterLevels postfix this build removed.
+        public static MenuManager menuManager => MenuManager.instance;
 
         public static AssetBundle myLoadedAssetBundle;
 
@@ -450,6 +452,7 @@ namespace TrickyMaddnessLevelHook
                 Directory.CreateDirectory(MapsDir);
             }
             AddTracks();
+            RegisterLevels();
 
             // Cross-platform shader fix: Windows-built bundles ship DX-compiled
             // shaders that won't run on Metal. Re-bind each material to the game's
@@ -615,23 +618,19 @@ namespace TrickyMaddnessLevelHook
         public static void DoPatching()
         {
             harmony = new Harmony("com.glitcherog.patch");
-            //Level appears
-            var mOriginal = AccessTools.Method(typeof(MenuManager), "RegisterLevels"); // if possible use nameof() here
-            var mPrefix = SymbolExtensions.GetMethodInfo(() => RegisterLevels());
-
-            harmony.Patch(mOriginal, null, new HarmonyMethod(mPrefix));
-
-            mOriginal = AccessTools.Method(typeof(MakerLevelData), "Awake"); // if possible use nameof() here
-            mPrefix = SymbolExtensions.GetMethodInfo(() => LoadLevelManager());
+            var mOriginal = AccessTools.Method(typeof(MakerLevelData), "Awake");
+            var mPrefix = SymbolExtensions.GetMethodInfo(() => LoadLevelManager());
             harmony.Patch(mOriginal, null, new HarmonyMethod(mPrefix));
 
             harmony.PatchAll();
         }
 
+        // Since TM 27171580 the official courses are a static array inside LevelEntries
+        // and RegisterLevel only appends to its separate modded list, so this runs once
+        // at plugin load with no patch. Clear first so a second call can't duplicate.
         public static void RegisterLevels()
         {
-            menuManager = MenuManager.Instance;
-
+            LevelEntries.ClearModdedLevels();
             for (int i = 0; i < Paths.Count; i++)
             {
                 LevelEntries.RegisterLevel(new LevelEntry
@@ -640,7 +639,7 @@ namespace TrickyMaddnessLevelHook
                     sceneName = "$" + Paths[i],
                     // Default (0) makes ResolveWeather roll a random blizzard/fog,
                     // whose ApplyFog overrides the map's own fog, sky and far clip.
-                    defaultWeather = MenuManager.Weather.Clear,
+                    defaultWeather = Weather.Clear,
                     canChangeWeather = false,
                     scoreThresholds = new float[]
                     {

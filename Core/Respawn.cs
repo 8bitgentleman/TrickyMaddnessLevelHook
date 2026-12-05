@@ -407,7 +407,7 @@ namespace TrickyMaddnessLevelHook
             // markers, so it must still be cleared on a map that has no race line.
             Snowboarder_AirborneStuckGuard.ResetState();
             ResetGameState();
-            if (TempRaceLine != null && TempRaceLine.m_points != null && TempRaceLine.m_points.Count >= 2)
+            if (TempRaceLine != null && TempRaceLine.points != null && TempRaceLine.points.Count >= 2)
             {
                 var respawnParent = new GameObject("Respawn Points (race line)");
                 respawnParent.transform.parent = levelManagerMaker.transform;
@@ -419,7 +419,7 @@ namespace TrickyMaddnessLevelHook
                 // on a second load would cut this line at the PREVIOUS map's finish.
                 var finishLine = FindInScene<MakerFinishLine>(levelManagerMaker.gameObject.scene);
                 bool seat = Plugin.SpawnSnapMode != Plugin.SpawnSnap.Off;
-                var rpts = RespawnLine(TempRaceLine.m_points,
+                var rpts = RespawnLine(TempRaceLine.points,
                     MakerSpawnPoint != null ? MakerSpawnPoint.transform : null,
                     finishLine != null ? finishLine.transform : null, seat, out string lineNote);
                 if (lineNote != null) Log.LogInfo($"[Respawn] marker line: {lineNote}");

@@ -40,16 +40,27 @@ namespace TrickyMaddnessLevelHook
         static readonly System.Reflection.FieldInfo fSnowflakes =
             AccessTools.Field(typeof(LevelManager), "snowflakes");
 
+        // TM 27171580 moved the HUD into a per-player PlayerHUD, spawned by a
+        // PlayerView, so the speed label is reached through the prefab chain
+        // LevelManager.playerViewPrefab -> PlayerView.hudPrefab -> PlayerHUD.speedLabel.
+        static readonly System.Reflection.FieldInfo fPlayerViewPrefab =
+            AccessTools.Field(typeof(LevelManager), "playerViewPrefab");
+
+        static readonly System.Reflection.FieldInfo fHudPrefab =
+            AccessTools.Field(typeof(PlayerView), "hudPrefab");
+
         static readonly System.Reflection.FieldInfo fSpeedLabel =
-            AccessTools.Field(typeof(LevelManager), "speedLabel");
+            AccessTools.Field(typeof(PlayerHUD), "speedLabel");
 
         // TM build 25638975 added weather snow. Null on older builds — TrySpawnTmSnow
         // then falls back to the Hook's own SnowFall, so neither is ERROR-logged.
         static readonly System.Reflection.FieldInfo fFallingSnow =
             AccessTools.Field(typeof(LevelManager), "fallingSnow");
 
+        // TM 27171580 moved the prefab onto PlayerView (one snow per split-screen view);
+        // read it off LevelManager.playerViewPrefab.
         static readonly System.Reflection.FieldInfo fFallingSnowPrefab =
-            AccessTools.Field(typeof(LevelManager), "fallingSnowPrefab");
+            AccessTools.Field(typeof(PlayerView), "fallingSnowPrefab");
 
         // TM build 25617730 replaced pathsParent/dividersParent (flat 2D AIPath
         // polylines under a transform) with one AIPathNetwork of 3D spline volumes.

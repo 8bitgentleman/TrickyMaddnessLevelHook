@@ -62,9 +62,9 @@ namespace TrickyMaddnessLevelHook
         private static System.Collections.IEnumerator AutoLoadMap(string trackName)
         {
             float deadline = Time.realtimeSinceStartup + 60f;
-            while (MenuManager.Instance == null && Time.realtimeSinceStartup < deadline)
+            while (MenuManager.instance == null && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            if (MenuManager.Instance == null)
+            if (MenuManager.instance == null)
             {
                 Log.LogError("[Debug] AutoLoadMap: MenuManager never appeared within 60s");
                 yield break;
@@ -103,17 +103,18 @@ namespace TrickyMaddnessLevelHook
             try
             {
                 var getLast = AccessTools.PropertyGetter(typeof(SettingsManager), "lastSelectedDifficulty");
-                var fDifficulty = AccessTools.Field(typeof(MenuManager), "difficulty");
-                if (getLast != null && fDifficulty != null)
+                // TM 27171580: the field became the difficultyIndex property (private setter).
+                var setDifficulty = AccessTools.PropertySetter(typeof(MenuManager), "difficultyIndex");
+                if (getLast != null && setDifficulty != null)
                 {
                     difficulty = (int)getLast.Invoke(null, null);
-                    fDifficulty.SetValue(MenuManager.Instance, difficulty);
+                    setDifficulty.Invoke(MenuManager.instance, new object[] { difficulty });
                 }
             }
             catch (Exception e) { Log.LogWarning($"[Debug] AutoLoadMap: could not apply the saved difficulty: {e.Message}"); }
             Log.LogInfo($"[Debug] AutoLoadMap: selecting '{trackName}' (index {index}), difficulty "
                 + (difficulty < 0 ? "UNSET (casual)" : difficulty.ToString()));
-            MenuManager.Instance.SelectLevel(index, MenuManager.Weather.Clear);
+            MenuManager.instance.SelectLevel(index, Weather.Clear);
         }
     }
 }

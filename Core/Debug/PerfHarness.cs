@@ -111,7 +111,7 @@ namespace TrickyMaddnessLevelHook
         // (a whole-course race line is inside-everywhere, so without the
         // SplitAndLink wiring nobody ever left it).
         static readonly System.Reflection.FieldInfo fController = AccessTools.Field(typeof(Snowboarder), "snowboardController");
-        static readonly System.Reflection.FieldInfo fPathLoc = AccessTools.Field(typeof(AISnowboarder), "m_pathLocation");
+        static readonly System.Reflection.FieldInfo fPathLoc = AccessTools.Field(typeof(AISnowboarder), "pathLocation");
         readonly Dictionary<Snowboarder, List<string>> _routes = new Dictionary<Snowboarder, List<string>>();
         float _nextRouteSample;
 
@@ -154,15 +154,17 @@ namespace TrickyMaddnessLevelHook
         // boardPress == 0 AND !stopping, so time-weighting each gate while grounded
         // says which one is eating the tuck. Rolls happen at spawn and on each
         // landing only, so competence (their odds) is logged too.
-        static readonly System.Reflection.FieldInfo fCrouchRoll = AccessTools.Field(typeof(AISnowboarder), "m_crouchInput");
-        static readonly System.Reflection.FieldInfo fCompSq = AccessTools.Field(typeof(AISnowboarder), "m_competenceSq");
-        static readonly System.Reflection.FieldInfo fGrabRoll = AccessTools.Field(typeof(AISnowboarder), "m_grabInput");
-        static readonly System.Reflection.FieldInfo fWindup = AccessTools.Field(typeof(AISnowboarder), "m_windup");
+        static readonly System.Reflection.FieldInfo fCrouchRoll = AccessTools.Field(typeof(AISnowboarder), "crouchInput");
+        static readonly System.Reflection.FieldInfo fCompSq = AccessTools.Field(typeof(AISnowboarder), "competenceSq");
+        static readonly System.Reflection.FieldInfo fGrabRoll = AccessTools.Field(typeof(AISnowboarder), "grabInput");
+        static readonly System.Reflection.FieldInfo fWindup = AccessTools.Field(typeof(AISnowboarder), "windup");
         static readonly System.Reflection.FieldInfo fSteerSpring = AccessTools.Field(typeof(Snowboarder), "steeringSpring");
         static readonly System.Reflection.FieldInfo fCrouching = AccessTools.Field(typeof(Snowboarder), "crouching");
         static readonly System.Reflection.FieldInfo fBoardPress = AccessTools.Field(typeof(Snowboarder), "boardPress");
         static readonly System.Reflection.FieldInfo fStopping = AccessTools.Field(typeof(Snowboarder), "stopping");
-        static readonly System.Reflection.FieldInfo fIsGrabbing = AccessTools.Field(typeof(Snowboarder), "isGrabbing");
+        // TM 27171580: Snowboarder.isGrabbing is gone; the flag is Rider.character.grabbing.
+        static readonly System.Reflection.FieldInfo fCharacter = AccessTools.Field(typeof(Rider), "character");
+        static readonly System.Reflection.MethodInfo mGrabbing = AccessTools.PropertyGetter(typeof(Character), "grabbing");
 
         class TrickTally
         {
@@ -177,7 +179,7 @@ namespace TrickyMaddnessLevelHook
         {
             if (fController == null || fCrouchRoll == null || fCompSq == null || fGrabRoll == null
                 || fWindup == null || fSteerSpring == null || fCrouching == null || fBoardPress == null
-                || fStopping == null || fIsGrabbing == null)
+                || fStopping == null || fCharacter == null || mGrabbing == null)
             {
                 if (!_trickProbeWarned) { Plugin.Log.LogWarning("[AITricks] a probed field is gone — trick probe off"); _trickProbeWarned = true; }
                 return;
@@ -198,7 +200,7 @@ namespace TrickyMaddnessLevelHook
                     if (roll)
                     {
                         t.rollOn += dt;
-                        if (spring != null && Mathf.Abs(spring.GetValue()) >= 0.5f) t.steerBlock += dt;
+                        if (spring != null && Mathf.Abs(spring.value) >= 0.5f) t.steerBlock += dt;
                         if ((float)fBoardPress.GetValue(sb) != 0f) t.pressBlock += dt;
                         if ((bool)fStopping.GetValue(sb)) t.stopBlock += dt;
                     }
@@ -209,7 +211,8 @@ namespace TrickyMaddnessLevelHook
                 {
                     t.air += dt;
                     if ((int)fGrabRoll.GetValue(ai) != 0) t.grabRollOn += dt;
-                    bool g = (bool)fIsGrabbing.GetValue(sb);
+                    var ch = fCharacter.GetValue(sb);
+                    bool g = ch != null && (bool)mGrabbing.Invoke(ch, null);
                     if (g) t.grabbing += dt;
                     if (g && !t.wasGrabbing) t.grabs++;
                     t.wasGrabbing = g;
@@ -226,9 +229,10 @@ namespace TrickyMaddnessLevelHook
         // for (CashPoints grants 1.75–3.5 s of +6 along velocity at 800/1800/3400/
         // 5000 active points). Logged for EVERY rider, human included, so the gap
         // reads straight off the rows.
-        static readonly System.Reflection.FieldInfo fBoostTimer = AccessTools.Field(typeof(Snowboarder), "boostTimer");
+        // TM 27171580 turned boostTimer and bankedPoints into auto-properties.
+        static readonly System.Reflection.MethodInfo fBoostTimer = AccessTools.PropertyGetter(typeof(Snowboarder), "boostTimer");
         static readonly System.Reflection.FieldInfo fBoostTier = AccessTools.Field(typeof(Snowboarder), "boostTier");
-        static readonly System.Reflection.FieldInfo fBanked = AccessTools.Field(typeof(Snowboarder), "bankedPoints");
+        static readonly System.Reflection.MethodInfo fBanked = AccessTools.PropertyGetter(typeof(Snowboarder), "bankedPoints");
 
         class BoostTally
         {
@@ -248,7 +252,7 @@ namespace TrickyMaddnessLevelHook
                 if (!_boosts.TryGetValue(sb, out t))
                     _boosts[sb] = t = new BoostTally { human = !(fController.GetValue(sb) is AISnowboarder) };
                 t.time += dt;
-                float timer = (float)fBoostTimer.GetValue(sb);
+                float timer = (float)fBoostTimer.Invoke(sb, null);
                 if (timer > 0f) t.boosting += dt;
                 // A grant resets the timer upward; natural decay only ever lowers it.
                 if (timer > t.lastTimer + 0.01f)
@@ -257,7 +261,7 @@ namespace TrickyMaddnessLevelHook
                     t.tiers[Mathf.Clamp((int)fBoostTier.GetValue(sb), 0, 3)]++;
                 }
                 t.lastTimer = timer;
-                t.banked = (float)fBanked.GetValue(sb);
+                t.banked = (float)fBanked.Invoke(sb, null);
                 Vector3 pos = sb.transform.position;
                 // Skip respawn teleports: nothing rides 500 u/s.
                 float step = (pos - t.lastPos).magnitude;
