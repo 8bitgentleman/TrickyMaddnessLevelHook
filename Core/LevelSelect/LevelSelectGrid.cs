@@ -35,11 +35,19 @@ namespace TrickyMaddnessLevelHook
     // of OnEnable that leaves the menu with nothing selected. They are positioned
     // manually, so sibling order and visual order are unrelated.
     //
-    // ⚠️ Card sizeDelta belongs to LevelSelectEntry::FixedUpdate, which springs it
-    // 640x360 -> 768x432 (and nameLabel.fontSize 40 -> 48) on the selected card
-    // every fixed step. We own anchoredPosition ONLY. That is why the cell pitch is
-    // the SELECTED size: a cell exactly contains a card at full growth, so the
-    // selected card never overlaps its neighbours.
+    // ⚠️ The selected card grows: since TM 27171580 LevelSelectEntry::Update springs
+    // its localScale 1.0 -> 1.2 (before that, FixedUpdate sprang sizeDelta 640x360 ->
+    // 768x432). Either way a 640x360 card reaches 768x432 on screen. We own
+    // anchoredPosition ONLY. That is why the cell pitch is the SELECTED size: a cell
+    // exactly contains a card at full growth, so the selected card never overlaps
+    // its neighbours.
+    //
+    // ⚠️ TM 27171580 also put a SelectionScroller on this Scroll View. Every frame
+    // its FitViewport shrinks the Viewport to an odd number of strip cards, centred
+    // (5 cards = ~3580 of our 3840), and it drives horizontalNormalizedPosition to
+    // centre the selection, whatever ScrollRect.horizontal says. Under the grid that
+    // clipped column 5 and scrolled sideways, so Build disables it and re-stretches
+    // the Viewport.
     public class LevelSelectGrid : MonoBehaviour
     {
         private const int Columns = 5;
@@ -151,6 +159,14 @@ namespace TrickyMaddnessLevelHook
             if (labelTemplate == null)
                 Plugin.Log.LogWarning("[LevelSelect] grid: no TMP label on the card template — "
                     + "section headings will draw as rules with no text.");
+
+            // See the class note: the game's strip scroller would fight the grid.
+            var stripScroller = GetComponent<SelectionScroller>();
+            if (stripScroller != null) stripScroller.enabled = false;
+            viewport.anchorMin = Vector2.zero;
+            viewport.anchorMax = Vector2.one;
+            viewport.sizeDelta = Vector2.zero;
+            viewport.anchoredPosition = Vector2.zero;
 
             scrollRect.horizontal = false;
             scrollRect.vertical = true;
