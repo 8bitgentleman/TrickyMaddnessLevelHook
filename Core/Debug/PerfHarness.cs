@@ -97,6 +97,26 @@ namespace TrickyMaddnessLevelHook
                     + "physics step; the CSV is written when you leave this level.");
         }
 
+        // ⚠️ TrackRoutes/TrackTricks/TrackBoost each did their own FindObjectsOfType
+        // EVERY FRAME — 5 ms/frame on the On Tour chain's scene, the debug
+        // instrument costing a third of what it was there to measure. Riders spawn
+        // once, so cache them; rescan only when the list is empty or one died, plus
+        // a slow safety refresh.
+        Snowboarder[] _riders;
+        float _ridersRescan;
+
+        Snowboarder[] Riders()
+        {
+            bool stale = _riders == null || _riders.Length == 0 || Time.unscaledTime >= _ridersRescan;
+            if (!stale) foreach (var r in _riders) if (r == null) { stale = true; break; }
+            if (stale)
+            {
+                _riders = FindObjectsOfType<Snowboarder>();
+                _ridersRescan = Time.unscaledTime + (_riders.Length == 0 ? 1f : 10f);
+            }
+            return _riders;
+        }
+
         void Update()
         {
             HandleKeys();
@@ -119,7 +139,7 @@ namespace TrickyMaddnessLevelHook
         {
             if (Time.time < _nextRouteSample || fController == null || fPathLoc == null) return;
             _nextRouteSample = Time.time + 0.5f;
-            foreach (var sb in FindObjectsOfType<Snowboarder>())
+            foreach (var sb in Riders())
             {
                 var ai = fController.GetValue(sb) as AISnowboarder;
                 if (ai == null) continue;
@@ -185,7 +205,7 @@ namespace TrickyMaddnessLevelHook
                 return;
             }
             float dt = Time.deltaTime;
-            foreach (var sb in FindObjectsOfType<Snowboarder>())
+            foreach (var sb in Riders())
             {
                 var ai = fController.GetValue(sb) as AISnowboarder;
                 if (ai == null || sb.Finished() || sb.Dead()) continue;
@@ -245,7 +265,7 @@ namespace TrickyMaddnessLevelHook
         {
             if (fController == null || fBoostTimer == null || fBoostTier == null || fBanked == null) return;
             float dt = Time.deltaTime;
-            foreach (var sb in FindObjectsOfType<Snowboarder>())
+            foreach (var sb in Riders())
             {
                 BoostTally t;
                 if (sb.Finished() || sb.Dead()) { if (_boosts.TryGetValue(sb, out t)) t.hasPos = false; continue; }

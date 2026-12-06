@@ -114,8 +114,15 @@ namespace TrickyMaddnessLevelHook
         Destructible _destr;
         Vector3 _center;                     // box centre, local (unscaled) space
         Vector3 _half = new Vector3(0.15f, 0.15f, 0.15f);
-        Snowboarder[] _riders;
-        readonly Dictionary<Snowboarder, Vector3> _prev = new Dictionary<Snowboarder, Vector3>();
+
+        // ONE driver tests every Smashable per physics step, not one FixedUpdate each.
+        // Per-component FixedUpdate shipped first and was measured on On Tour's Big Race
+        // (569 smashables, 9 riders, 2.5 steps/frame): 1,400 calls and ~6.5 ms a frame,
+        // almost all of it on boxes no rider was anywhere near. The driver keeps one
+        // world-space previous position per rider and rejects a box with a bounding-sphere
+        // test before paying for the two InverseTransformPoints of the exact swept test.
+        static readonly List<Smashable> _all = new List<Smashable>();
+        static Driver _driver;
 
         void Awake()
         {
@@ -127,36 +134,85 @@ namespace TrickyMaddnessLevelHook
                 _half = box.size * 0.5f;
                 box.enabled = false; // geometry carrier only — never a live collider
             }
-            if (_destr == null) enabled = false;
+            if (_destr == null) { enabled = false; return; }
+            _all.Add(this);
+            if (_driver == null)
+                _driver = new GameObject("HookSmashableDriver").AddComponent<Driver>();
         }
 
-        void FixedUpdate()
+        void OnDestroy() { _all.Remove(this); }
+
+        // Swept test against this box for one rider. Positions are world space.
+        bool Hit(Vector3 prevW, Vector3 curW)
         {
-            if (_destr == null) { Destroy(this); return; }
-            if (_riders == null || _riders.Length == 0)
-            {
-                _riders = UnityEngine.Object.FindObjectsOfType<Snowboarder>();
-                if (_riders.Length == 0) return; // riders not spawned yet
-            }
             // Fold the rider's world catch-radius into local (unscaled) units so the margin
             // is a constant ~0.6 m in the world regardless of map WorldScale (the box is
             // authored at unit scale; the transform carries the scale-up).
             float ls = transform.lossyScale.x;
             float m = ls > 1e-4f ? RiderRadiusWorld / ls : RiderRadiusWorld;
             Vector3 half = _half + new Vector3(m, m, m);
+            return SegmentHitsBox(transform.InverseTransformPoint(prevW),
+                                  transform.InverseTransformPoint(curW), _center, half);
+        }
 
-            foreach (var sb in _riders)
+        // World bounding sphere of the (margin-grown) box. Uses the largest lossy-scale
+        // axis so a non-uniform scale can only make the sphere too big, never too small.
+        float WorldRadius(out Vector3 c)
+        {
+            Vector3 s = transform.lossyScale;
+            float k = Mathf.Max(Mathf.Abs(s.x), Mathf.Max(Mathf.Abs(s.y), Mathf.Abs(s.z)));
+            c = transform.TransformPoint(_center);
+            // Hit's margin is RiderRadiusWorld / lossyScale.x in LOCAL units on every
+            // axis, so in the world it reaches that × k per axis; √3 covers the corner.
+            float ls = Mathf.Abs(s.x);
+            float m = ls > 1e-4f ? RiderRadiusWorld / ls : RiderRadiusWorld;
+            return (_half.magnitude + m * 1.7321f) * k + 0.01f;
+        }
+
+        class Driver : MonoBehaviour
+        {
+            Snowboarder[] _riders;
+            readonly Dictionary<Snowboarder, Vector3> _prev = new Dictionary<Snowboarder, Vector3>();
+            Vector3[] _p0 = new Vector3[0], _p1 = new Vector3[0];
+
+            void FixedUpdate()
             {
-                if (sb == null) continue;
-                Vector3 cur = transform.InverseTransformPoint(sb.transform.position);
-                if (!_prev.TryGetValue(sb, out var prev)) prev = cur; // first tick: point test
-                _prev[sb] = cur;
-                if (!SegmentHitsBox(prev, cur, _center, half)) continue;
+                if (_all.Count == 0) { Destroy(gameObject); _driver = null; return; }
+                if (_riders == null || _riders.Length == 0 || Array.Exists(_riders, r => r == null))
+                {
+                    _riders = UnityEngine.Object.FindObjectsOfType<Snowboarder>();
+                    if (_riders.Length == 0) return; // riders not spawned yet
+                }
+                int n = _riders.Length;
+                if (_p0.Length != n) { _p0 = new Vector3[n]; _p1 = new Vector3[n]; }
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 cur = _riders[i].transform.position;
+                    if (!_prev.TryGetValue(_riders[i], out var prev)) prev = cur; // first tick: point test
+                    _prev[_riders[i]] = cur;
+                    _p0[i] = prev; _p1[i] = cur;
+                }
+                for (int j = _all.Count - 1; j >= 0; j--)
+                {
+                    var s = _all[j];
+                    if (s == null || s._destr == null) { if (s != null) Destroy(s); _all.RemoveAt(j); continue; }
+                    if (!s.isActiveAndEnabled) continue;
+                    float r = s.WorldRadius(out Vector3 c);
+                    for (int i = 0; i < n; i++)
+                    {
+                        // Point-to-segment distance against the sphere: cheap, exact reject.
+                        Vector3 d = _p1[i] - _p0[i];
+                        float t = d.sqrMagnitude > 1e-12f ? Mathf.Clamp01(Vector3.Dot(c - _p0[i], d) / d.sqrMagnitude) : 0f;
+                        if ((_p0[i] + d * t - c).sqrMagnitude > r * r) continue;
+                        if (!s.Hit(_p0[i], _p1[i])) continue;
 
-                Vector3 vel = Traverse.Create(sb).Field("velocity").GetValue<Vector3>();
-                _destr.Break(vel);
-                Destroy(this); // one-shot — Break re-launches every fragment if called twice
-                return;
+                        Vector3 vel = Traverse.Create(_riders[i]).Field("velocity").GetValue<Vector3>();
+                        s._destr.Break(vel);
+                        _all.RemoveAt(j);
+                        Destroy(s); // one-shot — Break re-launches every fragment if called twice
+                        break;
+                    }
+                }
             }
         }
 
