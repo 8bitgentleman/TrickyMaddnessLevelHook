@@ -921,6 +921,17 @@ namespace TrickyMaddnessLevelHook
             if (fState == null || mLand == null || mDie == null) return;
 
             int id = __instance.GetInstanceID();
+            // TM pauses with a flag, not timeScale: Snowboarder.FixedUpdate keeps
+            // firing and just skips Step(), so this postfix still runs every tick.
+            // Without this, a pause reads as "airborne, net 0" and every rider in
+            // the air is force-landed and then wrecked on resume (Big Race, TM
+            // 27173662). Drop the window so it restarts clean after the pause.
+            var menu = MenuManager.instance;
+            if (menu != null && menu.paused)
+            {
+                _stuck.Remove(id);
+                return;
+            }
             object s = fState.GetValue(__instance);
             int state = s == null ? -1 : Convert.ToInt32(s);
             // Starting (0) is the grid before the gun, Dead (4) is already mid-
