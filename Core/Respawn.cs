@@ -582,6 +582,36 @@ namespace TrickyMaddnessLevelHook
             // window, so counting it on the crash tally would only slow the response.
             if (wasOob) LoopGuard(__instance, false);
             else if (wasCrash) LoopGuard(__instance, true);
+            // Last, after FallClamp/LoopGuard may have moved the rider again.
+            ResetLandingPrediction(__instance);
+        }
+
+        // The game's Respawn sets timeToGround = -1 but never calls ResetCaster, so the
+        // landing-prediction ghost is still sitting wherever the rider's LAST flight was
+        // predicted to end. The first airborne frame after the respawn resumes that old
+        // cast, adopts its landing as airAlignTarget and slerps the rider toward it — a
+        // rider respawned onto a lip then lands 50-170 degrees off and wrecks, respawns,
+        // and repeats (On Tour Big Race, 2026-12-06: 31 wrecks, every ghost ending at the
+        // peakrock the rider had flown into). Custom maps only (§20): built-in levels keep
+        // stock behaviour.
+        static readonly System.Reflection.MethodInfo M_ResetCaster =
+            AccessTools.Method(typeof(Snowboarder), "ResetCaster");
+        static readonly System.Reflection.FieldInfo F_AirAlignTarget =
+            AccessTools.Field(typeof(Snowboarder), "airAlignTarget");
+        static readonly System.Reflection.FieldInfo F_AirAlignStart =
+            AccessTools.Field(typeof(Snowboarder), "airAlignStart");
+        static readonly System.Reflection.MethodInfo M_SetTimeToGround =
+            AccessTools.PropertySetter(typeof(Snowboarder), "timeToGround");
+
+        static void ResetLandingPrediction(Snowboarder sb)
+        {
+            if (string.IsNullOrEmpty(Plugin.LoadedAssetBundle)) return;
+            if (M_ResetCaster == null || M_SetTimeToGround == null) return;
+            M_ResetCaster.Invoke(sb, null);
+            M_SetTimeToGround.Invoke(sb, new object[] { -1f });
+            Quaternion r = sb.transform.rotation;
+            F_AirAlignTarget?.SetValue(sb, r);
+            F_AirAlignStart?.SetValue(sb, r);
         }
 
         // ---- respawn loop guard ----------------------------------------------
