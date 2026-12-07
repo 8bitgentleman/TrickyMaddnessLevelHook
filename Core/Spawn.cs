@@ -99,6 +99,33 @@ namespace TrickyMaddnessLevelHook
             return true;
         }
 
+        // A race-line respawn must land on a FLOOR, not merely over something the
+        // centre ray happens to touch. The On Tour chain's line runs to the lip of
+        // np3's finish arena; the centre ray found the deck, the rider spawned
+        // there and dropped straight past the edge into a column with no ground
+        // under it at all (2026-12-06 ride, telemetry: airborne on arrival, fell
+        // to y -747). So: the slope under the centre must be rideable, and four
+        // rays FIRM_RING out on each side must each find ground of similar height
+        // and slope. JUDGMENT values, not measured: 2 units is about the rider's
+        // own length, 3 units of height step and 60 degrees are what a respawn
+        // should tolerate. A dropped marker costs nothing -- the game picks the
+        // nearest one and they sit a few units apart.
+        const float FIRM_RING = 2f, FIRM_STEP = 3f, FIRM_MIN_COS = 0.5f;
+        internal static bool FirmGround(Vector3 p, float terrainY, float cosSlope)
+        {
+            if (cosSlope < FIRM_MIN_COS) return false;
+            var offs = new[] { new Vector3(FIRM_RING, 0, 0), new Vector3(-FIRM_RING, 0, 0),
+                               new Vector3(0, 0, FIRM_RING), new Vector3(0, 0, -FIRM_RING) };
+            foreach (var o in offs)
+            {
+                var from = new Vector3(p.x + o.x, terrainY + FIRM_STEP + 2f, p.z + o.z);
+                if (!Physics.Raycast(from, Vector3.down, out var hit, 2f * FIRM_STEP + 2f, SpawnGroundMask, QueryTriggerInteraction.Ignore))
+                    return false;
+                if (hit.normal.y < FIRM_MIN_COS) return false;
+            }
+            return true;
+        }
+
         static void SnapMarkerToGround(Transform t, string label)
         {
             Vector3 p = t.position;

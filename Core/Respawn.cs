@@ -423,13 +423,14 @@ namespace TrickyMaddnessLevelHook
                     MakerSpawnPoint != null ? MakerSpawnPoint.transform : null,
                     finishLine != null ? finishLine.transform : null, seat, out string lineNote);
                 if (lineNote != null) Log.LogInfo($"[Respawn] marker line: {lineNote}");
-                int made = 0, moved = 0, dropped = 0;
+                int made = 0, moved = 0, dropped = 0, infirm = 0;
                 for (int i = 0; i < rpts.Count; i++)
                 {
                     Vector3 p = rpts[i];
                     if (seat)
                     {
-                        if (!GroundSeat(p, out float sy, out _, out _)) { dropped++; continue; }
+                        if (!GroundSeat(p, out float sy, out float ty, out float cs)) { dropped++; continue; }
+                        if (!FirmGround(p, ty, cs)) { infirm++; continue; }
                         if (Plugin.SpawnSnapMode == Plugin.SpawnSnap.Raise) sy = Mathf.Max(p.y, sy);
                         if (Mathf.Abs(sy - p.y) > 0.01f) moved++;
                         p.y = sy;
@@ -452,7 +453,7 @@ namespace TrickyMaddnessLevelHook
                 if (made > 0)
                 {
                     SetGameField(fRespawnPointsParent, "LevelManager.respawnPointsParent", levelManager, respawnParent.transform);
-                    Log.LogInfo($"[Respawn] built {made} race-line respawn marker(s) ({moved} seated on ground, {dropped} dropped as airborne), replacing maker branch-head markers");
+                    Log.LogInfo($"[Respawn] built {made} race-line respawn marker(s) ({moved} seated on ground, {dropped} dropped as airborne, {infirm} dropped on an edge or steep face), replacing maker branch-head markers");
                     LoadClock.Mark("Respawn");
                 }
                 else
