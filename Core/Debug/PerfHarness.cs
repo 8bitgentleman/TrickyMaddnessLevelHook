@@ -585,6 +585,13 @@ namespace TrickyMaddnessLevelHook
             // rider, but knowing one is overlapping is exactly what distinguishes
             // "wedged in geometry" from "sat in a volume that keeps acting on it".
             var hits = Physics.OverlapSphere(p, ProbeRadius, ~0, QueryTriggerInteraction.Collide);
+            // The rider's own capsule, board and camera sit at ~0 u and read exactly
+            // like being pinned against another rider.
+            if (hits != null && sb != null)
+            {
+                Transform root = sb.transform.root;
+                hits = Array.FindAll(hits, c => c != null && c.transform.root != root);
+            }
             if (hits == null || hits.Length == 0)
             {
                 Plugin.Log.LogInfo($"[Perf]   nothing within {ProbeRadius:F0} u — "
@@ -592,18 +599,31 @@ namespace TrickyMaddnessLevelHook
                 return;
             }
             Array.Sort(hits, (a, b) =>
-                (a.ClosestPoint(p) - p).sqrMagnitude.CompareTo((b.ClosestPoint(p) - p).sqrMagnitude));
+                (Closest(a, p) - p).sqrMagnitude.CompareTo((Closest(b, p) - p).sqrMagnitude));
             int shown = Math.Min(hits.Length, 8);
             Plugin.Log.LogInfo($"[Perf]   {hits.Length} collider(s) within {ProbeRadius:F0} u, nearest {shown}:");
             for (int h = 0; h < shown; h++)
             {
                 var c = hits[h];
                 if (c == null) continue;
-                float d = (c.ClosestPoint(p) - p).magnitude;
-                Plugin.Log.LogInfo($"[Perf]     {d,6:F1} u  layer {c.gameObject.layer,2}"
+                float d = (Closest(c, p) - p).magnitude;
+                Plugin.Log.LogInfo($"[Perf]     {(HasClosestPoint(c) ? " " : "~")}{d,6:F1} u  layer {c.gameObject.layer,2}"
                     + $"{(c.isTrigger ? " trigger" : " solid  ")}  {c.gameObject.name}");
             }
         }
+
+        // Collider.ClosestPoint logs an engine error on a non-convex MeshCollider,
+        // which is what terrain is made of, so those get the distance to their
+        // bounding box instead (printed with a "~").
+        static bool HasClosestPoint(Collider c)
+        {
+            var mc = c as MeshCollider;
+            return mc != null ? mc.convex
+                : c is BoxCollider || c is SphereCollider || c is CapsuleCollider;
+        }
+
+        static Vector3 Closest(Collider c, Vector3 p) =>
+            HasClosestPoint(c) ? c.ClosestPoint(p) : c.bounds.ClosestPoint(p);
 
         // Cluster events by proximity and report the hot spots. Greedy single-pass
         // clustering: good enough to answer "two spots or twenty", which is the only
