@@ -403,6 +403,9 @@ namespace TrickyMaddnessLevelHook
         // the rewritten list.
         const float MinRaceLinePiece = 100f;   // 1x units; well past the AI's speed*0.5 look-ahead
 
+        const float BridgeSlant = 2f;          // race line given per unit of sideways gap (~27 degrees)
+        const float BridgeLead = 10f;          // 1x units on top, to clear the line's own point spacing
+        const float JoinBackSlack = 2f;        // 1x units; a join may start this far behind the end
         const float FragmentJoinReach = 40f;   // 1x units; fragment end → another fragment's start
 
         private static List<KeyValuePair<int, int>> SplitAndLink(List<RouteDraft> routes, RouteDraft raceLine, float s)
@@ -434,7 +437,7 @@ namespace TrickyMaddnessLevelHook
                     // (a merge index would also add a cut and shift every other
                     // fragment's piece), and never reversed — it points at the rail's
                     // first segment, which is where TryProjectConnection aims.
-                    fork[b] = d0 <= reach ? i0 : -1;
+                    fork[b] = d0 <= reach ? StepAlong(cum, i0, -(BridgeSlant * d0 + BridgeLead * s)) : -1;
                     merge[b] = -1;
                     rails++;
                     continue;
@@ -447,8 +450,11 @@ namespace TrickyMaddnessLevelHook
                     float td = d0; d0 = d1; d1 = td;
                     reversed++;
                 }
-                fork[b] = d0 <= reach ? i0 : -1;
-                merge[b] = d1 <= reach ? i1 : -1;
+                // A fragment that starts off to one side joins the line that much
+                // earlier (and leaves it that much later), so the bridge slants
+                // across instead of turning the rider sideways.
+                fork[b] = d0 <= reach ? StepAlong(cum, i0, -(BridgeSlant * d0 + BridgeLead * s)) : -1;
+                merge[b] = d1 <= reach ? StepAlong(cum, i1, BridgeSlant * d1 + BridgeLead * s) : -1;
             }
 
             // Cut points, thinned so no piece is shorter than MinRaceLinePiece.
@@ -477,40 +483,71 @@ namespace TrickyMaddnessLevelHook
                 routes.Add(piece);
                 if (k > 0) links.Add(new KeyValuePair<int, int>(k - 1, k));
             }
+            // Joins first: they are measured between the fragments' own ends, before
+            // the stretches of race line below are added to them.
             int forks = 0, merges = 0, joins = 0, offLine = 0;
+            var joinTarget = new bool[branches.Count];
+            for (int b = 0; b < branches.Count; b++)
+            {
+                if (merge[b] >= 0 || !string.IsNullOrEmpty(branches[b].RailName)) continue;
+                var pts = branches[b].Points;
+                for (int o = 0; o < branches.Count; o++)
+                {
+                    if (o == b) continue;
+                    if (!JoinsAhead(pts, branches[o].Points[0], FragmentJoinReach * s, JoinBackSlack * s)) continue;
+                    links.Add(new KeyValuePair<int, int>(pieces + b, pieces + o));
+                    joinTarget[o] = true;
+                    joins++;
+                }
+            }
+            // A link must never point back up the course: the rider's aim point hops
+            // onto the link before the route ends, so it would turn round, fall short
+            // of the end, turn downhill again and circle there for good — inside the
+            // volume the whole time, so the no-path respawn never fires. Cuts are
+            // thinned, so a fork or merge is usually not AT one; the fragment takes
+            // the stretch of race line between itself and the cut instead.
             for (int b = 0; b < branches.Count; b++)
             {
                 int ri = pieces + b;
-                routes.Add(branches[b]);
+                var d = branches[b];
+                routes.Add(d);
                 if (fork[b] >= 0)
                 {
-                    int k = SnapToBound(bounds, cum, fork[b]);
+                    int k = 0;
+                    while (k + 1 < pieces && bounds[k + 1] <= fork[b]) k++;
                     // k == 0 is the start gate: riders pick among the start volumes by
                     // TryAcquirePath's scan, so nothing needs to hand off to it.
-                    if (k > 0) { links.Add(new KeyValuePair<int, int>(k - 1, ri)); forks++; }
-                }
-                if (!string.IsNullOrEmpty(branches[b].RailName))
-                {
-                    // Ends in its Rail connection (BuildAIPathNetwork), nothing else.
-                }
-                else if (merge[b] >= 0)
-                {
-                    int k = SnapToBound(bounds, cum, merge[b]);
-                    if (k < pieces) { links.Add(new KeyValuePair<int, int>(ri, k)); merges++; }
-                }
-                else
-                {
-                    var end = branches[b].Points[branches[b].Points.Count - 1];
-                    for (int o = 0; o < branches.Count; o++)
+                    if (k > 0)
                     {
-                        if (o == b) continue;
-                        var st = branches[o].Points[0];
-                        float dx = st.x - end.x, dz = st.z - end.z;
-                        if (dx * dx + dz * dz <= FragmentJoinReach * s * FragmentJoinReach * s)
-                        { links.Add(new KeyValuePair<int, int>(ri, pieces + o)); joins++; }
+                        links.Add(new KeyValuePair<int, int>(k - 1, ri));
+                        forks++;
+                        // Not when another fragment ends on this one's first point.
+                        if (!joinTarget[b])
+                            for (int i = fork[b]; i >= bounds[k]; i--)
+                            {
+                                d.Points.Insert(0, line[i]);
+                                d.Windups.Insert(0, raceLine.Windups[i]);
+                            }
                     }
                 }
-                if (fork[b] < 0 && merge[b] < 0 && string.IsNullOrEmpty(branches[b].RailName)) offLine++;
+                if (merge[b] >= 0)
+                {
+                    int k = pieces;
+                    while (k > 0 && bounds[k - 1] >= merge[b]) k--;
+                    // No cut left before the finish: end it there, and the no-path
+                    // scan puts the rider back on the last piece, whose volume it is in.
+                    if (k < pieces)
+                    {
+                        for (int i = merge[b]; i <= bounds[k]; i++)
+                        {
+                            d.Points.Add(line[i]);
+                            d.Windups.Add(raceLine.Windups[i]);
+                        }
+                        links.Add(new KeyValuePair<int, int>(ri, k));
+                        merges++;
+                    }
+                }
+                if (fork[b] < 0 && merge[b] < 0 && string.IsNullOrEmpty(d.RailName)) offLine++;
             }
             Log.LogInfo($"[AIPaths] race line cut into {pieces} piece(s); {forks} fork link(s), {merges} merge link(s), "
                 + $"{joins} fragment→fragment link(s), {rails} rail approach(es); {reversed} fragment(s) reversed to run downhill, {offLine} touch the race line at neither end");
@@ -529,13 +566,23 @@ namespace TrickyMaddnessLevelHook
             return best;
         }
 
-        // Index into `bounds` of the cut nearest race-line index i, by distance along the line.
-        private static int SnapToBound(List<int> bounds, float[] cum, int i)
+        // Race-line index `dist` further along from index i (negative = back up the course).
+        private static int StepAlong(float[] cum, int i, float dist)
         {
-            int best = 0;
-            for (int k = 1; k < bounds.Count; k++)
-                if (Mathf.Abs(cum[bounds[k]] - cum[i]) < Mathf.Abs(cum[bounds[best]] - cum[i])) best = k;
-            return best;
+            float want = cum[i] + dist;
+            if (dist < 0f) while (i > 0 && cum[i] > want) i--;
+            else while (i < cum.Length - 1 && cum[i] < want) i++;
+            return i;
+        }
+
+        // Is `start` within `reach` of the route's end, and not behind it by more than `slack`?
+        private static bool JoinsAhead(List<Vector3> route, Vector3 start, float reach, float slack)
+        {
+            Vector3 end = route[route.Count - 1], before = route[Mathf.Max(0, route.Count - 2)];
+            float dx = start.x - end.x, dz = start.z - end.z;
+            if (dx * dx + dz * dz > reach * reach) return false;
+            float tx = end.x - before.x, tz = end.z - before.z, len = Mathf.Sqrt(tx * tx + tz * tz);
+            return len < 1e-3f || (dx * tx + dz * tz) / len >= -slack;
         }
 
         // Height for a 2D route point. Seed from the nearest race-line point (the
