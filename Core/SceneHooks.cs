@@ -44,10 +44,10 @@ namespace TrickyMaddnessLevelHook
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (LoadClock.Running && Instance != null)
+            if (LoadClock.Running)
             {
                 LoadClock.Mark("Awake -> sceneLoaded");
-                Instance.StartCoroutine(LoadClock.ReportAfterFirstFrame());
+                CoroutineHost.Run(LoadClock.ReportAfterFirstFrame());
             }
             // Material fixing must only run for the custom bundle's own scene.
             // Gating on the flag alone is not enough — returning to the menu doesn't
@@ -101,7 +101,7 @@ namespace TrickyMaddnessLevelHook
             // on the custom scene we wait for the bundle's skybox to be bound —
             // empirically RenderSettings.skybox is still null when sceneLoaded fires
             // and only appears during activation — and then fix it.
-            if (Instance != null) Instance.StartCoroutine(SkyboxWatch(isCustomScene));
+            CoroutineHost.Run(SkyboxWatch(isCustomScene));
 
             // Rider telemetry on the game's OWN courses. LoadLevelManager runs for
             // custom bundles only, so without this the instrument can measure the
@@ -111,9 +111,8 @@ namespace TrickyMaddnessLevelHook
             // forest can be measured). Gated on riderTelemetry ALONE: the respawn
             // half of the harness exists to fix OUR level data's out-of-bounds
             // shell and has no business reporting on a built-in level.
-            if (!isCustomScene && riderTelemetry != null && riderTelemetry.Value
-                && Instance != null)
-                Instance.StartCoroutine(TelemetryOnBuiltIn(scene));
+            if (!isCustomScene && riderTelemetry != null && riderTelemetry.Value)
+                CoroutineHost.Run(TelemetryOnBuiltIn(scene));
 
             if (!isCustomScene) return;
 

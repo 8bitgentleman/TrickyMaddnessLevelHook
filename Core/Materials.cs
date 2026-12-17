@@ -357,7 +357,7 @@ namespace TrickyMaddnessLevelHook
             Color skyColor = SceneSkyFill
                 ?? (sky.HasProperty("_Tint") ? sky.GetColor("_Tint") : new Color(0.53f, 0.70f, 0.86f));
             Log.LogInfo($"[ShaderRemap] skybox '{sh.name}' unfixable (no game skybox available); falling back to solid sky color {skyColor}");
-            if (Instance != null) Instance.StartCoroutine(SolidColorSky(skyColor));
+            CoroutineHost.Run(SolidColorSky(skyColor));
         }
 
         // Applies a solid-color clear to whatever the main camera currently is, and

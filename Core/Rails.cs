@@ -276,8 +276,8 @@ namespace TrickyMaddnessLevelHook
             if (RailObjects.Length > 0)
                 Log.LogInfo($"[Rails] converted {RailObjects.Length} rail(s), built {railColliders} collider(s), {railSegments} segment(s) total");
             LoadClock.Mark("Rails");
-            if (railColliderProbe.Value && probeRailGO != null && Instance != null)
-                Instance.StartCoroutine(RailProbe(probeRailGO, probeSegments));
+            if (railColliderProbe.Value && probeRailGO != null)
+                CoroutineHost.Run(RailProbe(probeRailGO, probeSegments));
         }
     }
 

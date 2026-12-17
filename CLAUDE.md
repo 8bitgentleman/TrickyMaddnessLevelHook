@@ -244,25 +244,25 @@ never `Plugin.cs:1471`. Code moves between files; a symbol survives it.
   the materials' `DepthOnly`/`DepthNormals` passes was playtested and does NOT
   fix it. Don't re-enable priming, and don't write anything that depends on it.
 
-## `Plugin.Instance` can go silently dead on some Windows installs
+## Never start a coroutine on `Plugin` — use `CoroutineHost.Run`
 
-Same root cause as `CharacterHook-src/CLAUDE.md`'s BepInEx-manager-destroyed
-note, confirmed there from a user log — **not yet confirmed here**, but the
-Hook has the identical exposure: `Instance` lives on the object BepInEx
-parents every plugin under, and four runtime features gate on
-`if (Instance != null)` before calling `Instance.StartCoroutine(...)` —
-`SkyboxWatch` and `TelemetryOnBuiltIn` (started in `Core/SceneHooks.cs`
-`OnSceneLoaded`), `SolidColorSky` (`Core/Materials.cs`), `RailProbe`
-(`Core/Rails.cs` `ConvertRails`), and `LoadWatchdog` (`Core/BundleLoad.cs`). Unity's `!=` treats a destroyed object as null, so if the
-manager GameObject gets cleared, all five just never start — no exception,
-no log line, they silently don't run. `LoadWatchdog` not firing is the one
-that would read as "custom level hangs on a black screen" from the outside.
+TM destroys BepInEx's manager GameObject (the one every plugin component lives
+on) at the first scene load unless `BepInEx.cfg [Chainloader]
+HideManagerGameObject = true` — and the default is `false`. Confirmed
+2026-12-16 in CrossOver: under the default, `[Debug] AutoLoadMap` never fired.
+Unity's `!=` reads a destroyed object as null, so anything gated on
+`Instance != null` or started with `Instance.StartCoroutine` just stops — no
+exception, no log line. A stalled custom load is then never rescued by
+`LoadWatchdog`, and `SkyboxWatch`/`SolidColorSky` never correct the sky.
 
-Fix is BepInEx's own: `BepInEx.cfg` → `[Chainloader]` →
-`HideManagerGameObject = true`. Documented in `release/README.txt`'s
-TROUBLESHOOTING section, flagged there as unconfirmed for this mod — if a
-user report ever does pin a Hook symptom on this, promote it out of "honest
-note" status in both places.
+So every coroutine goes through `Core/CoroutineHost.cs` (our own
+`DontDestroyOnLoad` + `HideAndDontSave` object), and the `sceneLoaded`
+subscription in `Plugin.cs` is wrapped in try/catch, because Unity stops
+calling the remaining subscribers at the first throw and would take other
+mods' handlers down with ours. ⚠️ A new `StartCoroutine`, `Update` or `OnGUI`
+on `Plugin` works on a dev box with the setting on and dies silently for
+players. Verified in CrossOver on 27451643: default config + this fix →
+AutoLoadMap loads and races. The same trap is why `SnowMod-src` runs on its own object.
 
 ## Version drift
 

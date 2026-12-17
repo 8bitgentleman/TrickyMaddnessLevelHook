@@ -487,30 +487,23 @@ HOW TO INSTALL
 
 TROUBLESHOOTING: A CUSTOM MAP HANGS OR THE SKY LOOKS WRONG
 ------------------------------------------------------------
-  If you've already had to do this for another Tricky Madness mod (a
-  character mod is the one confirmed to need it), it's worth doing for the
-  Hook too before you report a problem — they lean on the same BepInEx
-  behavior.
+  Older Hook versions (2.21.0 and before) kept a few background jobs - the
+  one that corrects the sky color, and the one that rescues a custom level
+  whose load stalls - on an object BepInEx creates. Unless BepInEx is told
+  to hide that object, the game deletes it on the first level load, and
+  those jobs quietly stop: a stuck load never gets rescued and the sky can
+  end up the wrong color. This was confirmed on Windows.
 
-  A few of the Hook's running features — the one that watches and corrects
-  the sky color, and the one that catches a custom level's load if it stalls
-  instead of finishing — stay attached to an object BepInEx itself creates
-  and is supposed to protect across every scene change. On some Windows
-  setups the game destroys that object anyway, and when it does, those
-  features just quietly stop running: nothing in the log says so, a stuck
-  load never gets rescued, and the sky can end up the wrong color.
+  This version runs them on its own protected object, so the Hook no
+  longer needs any BepInEx setting. Update the Hook first.
 
-  THE FIX:
+  If another Tricky Madness mod still has trouble (the character mod is the
+  one known to need it), the BepInEx-side fix is:
     1. Close the game.
     2. Open BepInEx/config/BepInEx.cfg in a text editor (Notepad is fine).
     3. Find the [Chainloader] section and set:
          HideManagerGameObject = true
     4. Save and relaunch.
-
-  Honest note: we haven't had a report that pins a Hook problem on this
-  specifically, the way we have for the character mod. It's cheap to rule
-  out, and if updating to the latest Hook version doesn't fix a hang on a
-  custom map, check this next before filing a bug.
 
 REQUIREMENTS
 ------------

@@ -180,6 +180,7 @@ namespace TrickyMaddnessLevelHook
         {
             Instance = this;
             Log = Logger;
+            CoroutineHost.Create();
             // Plugin startup logic
             Logger.LogInfo($"Plugin {PluginInfo.PLUGIN_GUID} is loaded!");
 
@@ -457,7 +458,13 @@ namespace TrickyMaddnessLevelHook
             // Cross-platform shader fix: Windows-built bundles ship DX-compiled
             // shaders that won't run on Metal. Re-bind each material to the game's
             // own (platform-correct) shader of the same name once the scene loads.
-            SceneManager.sceneLoaded += OnSceneLoaded;
+            // Unity stops calling the remaining sceneLoaded subscribers at the first
+            // throw, so a fault here must not take another mod's handler down with it.
+            SceneManager.sceneLoaded += (s, m) =>
+            {
+                try { OnSceneLoaded(s, m); }
+                catch (Exception e) { Log.LogError("[SceneHooks] OnSceneLoaded: " + e); }
+            };
             // A restart reloads the custom scene WITHOUT the LoadScene prefix, so
             // start the load clock when that scene unloads instead.
             SceneManager.sceneUnloaded += s =>
@@ -481,7 +488,7 @@ namespace TrickyMaddnessLevelHook
             string autoMap = !string.IsNullOrEmpty(cliMap) ? cliMap : debugAutoLoadMap.Value;
             if (!string.IsNullOrEmpty(autoMap))
             {
-                StartCoroutine(AutoLoadMap(autoMap));
+                CoroutineHost.Run(AutoLoadMap(autoMap));
             }
 
             DoPatching();

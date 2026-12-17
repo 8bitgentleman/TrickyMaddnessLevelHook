@@ -266,8 +266,7 @@ namespace TrickyMaddnessLevelHook
                 Plugin.pendingSceneName = sceneName;
                 Plugin.pendingSince = Time.realtimeSinceStartup;
 
-                if (Plugin.Instance != null)
-                    Plugin.Instance.StartCoroutine(Plugin.LoadWatchdog(sceneName));
+                CoroutineHost.Run(Plugin.LoadWatchdog(sceneName));
 
                 return true;
             }
