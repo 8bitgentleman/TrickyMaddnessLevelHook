@@ -618,11 +618,38 @@ namespace TrickyMaddnessLevelHook
         public static void DoPatching()
         {
             harmony = new Harmony("com.glitcherog.patch");
-            var mOriginal = AccessTools.Method(typeof(MakerLevelData), "Awake");
-            var mPrefix = SymbolExtensions.GetMethodInfo(() => LoadLevelManager());
-            harmony.Patch(mOriginal, null, new HarmonyMethod(mPrefix));
+            try
+            {
+                var mOriginal = AccessTools.Method(typeof(MakerLevelData), "Awake");
+                var mPrefix = SymbolExtensions.GetMethodInfo(() => LoadLevelManager());
+                harmony.Patch(mOriginal, null, new HarmonyMethod(mPrefix));
+            }
+            catch (Exception e)
+            {
+                Log.LogError($"[Patch] FAILED MakerLevelData.Awake — custom maps will not build: {e.Message}");
+            }
 
-            harmony.PatchAll();
+            // Not a bare PatchAll(): it patches class by class and the first stale target
+            // (a game update renaming a method) throws out of it, silently leaving every
+            // later class unpatched. Same loop PatchAll runs, with each class isolated.
+            int ok = 0;
+            var failed = new List<string>();
+            foreach (var t in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))
+            {
+                try
+                {
+                    var patched = harmony.CreateClassProcessor(t).Patch();
+                    if (patched != null && patched.Count > 0) ok++;
+                }
+                catch (Exception e)
+                {
+                    failed.Add(t.FullName);
+                    Log.LogError($"[Patch] FAILED {t.FullName} — that feature is off this run "
+                        + $"(game update renamed its target?): {e.InnerException?.Message ?? e.Message}");
+                }
+            }
+            if (failed.Count == 0) Log.LogInfo($"[Patch] {ok} patch class(es) applied");
+            else Log.LogError($"[Patch] {ok} applied, {failed.Count} FAILED: {string.Join(", ", failed)}");
         }
 
         // Since TM 27171580 the official courses are a static array inside LevelEntries

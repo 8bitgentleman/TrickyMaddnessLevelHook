@@ -273,6 +273,12 @@ fails to bind → custom levels load to a black screen. Patch `LoadScene`, with 
 `Assembly-CSharp.dll` (`monodis`/`ikdasm`) and re-check `MenuManager`'s load
 method + `LevelEntry`'s shape against `Core/BundleLoad.cs`.
 
+⚠️ **Never go back to a bare `harmony.PatchAll()`** in `Plugin.cs` `DoPatching`.
+It patches class by class and the first stale target throws out of it, leaving
+every later class unpatched with nothing logged per class. The per-class
+`CreateClassProcessor(t).Patch()` loop isolates each one and logs
+`[Patch] FAILED <class>`; grep for that after a TM update.
+
 ⚠️ Don't start that by hand. `python3 tm_re_baseline.py check` (from the repo root)
 resolves **every** `[HarmonyPatch]`/`AccessTools` target in all five mods against the
 installed game and names the ones that no longer bind, plus what else in the build
