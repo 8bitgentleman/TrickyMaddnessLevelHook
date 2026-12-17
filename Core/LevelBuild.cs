@@ -59,8 +59,7 @@ namespace TrickyMaddnessLevelHook
             SetGameField(fRespawnPointsParent, "LevelManager.respawnPointsParent", levelManager, respawnParent);
 
             //Create UI Hooks
-            var playerView = GetGameField(fPlayerViewPrefab, "LevelManager.playerViewPrefab", levelManager) as PlayerView;
-            var hud = playerView == null ? null : GetGameField(fHudPrefab, "PlayerView.hudPrefab", playerView) as PlayerHUD;
+            var hud = GetGameField(fHudPrefab, "LevelManager.hudPrefab", levelManager) as PlayerHUD;
             var TempObject = hud == null ? null : GetGameField(fSpeedLabel, "PlayerHUD.speedLabel", hud) as TextMeshProUGUI;
             var CanvasObjects = FindObjectsByType(typeof(MakerCanvas), FindObjectsSortMode.None) as MakerCanvas[];
             for (int i = 0; TempObject != null && i < CanvasObjects.Length; i++)
@@ -262,15 +261,22 @@ namespace TrickyMaddnessLevelHook
             var menu = MenuManager.instance;
             if (menu == null || menu.mode == MenuManager.Mode.Freestyle) return; // the game already did it
             var parent = Traverse.Create(__instance).Field("snowflakes").GetValue<GameObject>();
-            var views = Traverse.Create(__instance).Field("playerViews").GetValue<List<PlayerView>>();
-            if (parent == null || views == null) return;
+            // TM 27451643: playerViews (List<PlayerView>) became playerHUDs (List<PlayerHUD>),
+            // and Initialize takes IReadOnlyList<PlayerHUD>. A stale name here is silent —
+            // Traverse returns null — so say so instead of returning quietly.
+            var huds = Traverse.Create(__instance).Field("playerHUDs").GetValue<List<PlayerHUD>>();
+            if (parent == null || huds == null)
+            {
+                Plugin.Log.LogWarning($"[Snowflakes] {menu.mode}: LevelManager.{(parent == null ? "snowflakes" : "playerHUDs")} is null — pickups will not hide when collected");
+                return;
+            }
             int done = 0;
             foreach (var flake in parent.GetComponentsInChildren<Snowflake>(true))
             {
-                try { flake.Initialize(views); done++; }
+                try { flake.Initialize(huds); done++; }
                 catch (Exception e) { Plugin.Log.LogWarning($"[Snowflakes] Initialize failed on {flake.name}: {e.Message}"); }
             }
-            Plugin.Log.LogInfo($"[Snowflakes] {menu.mode}: initialized {done} pickup(s) for {views.Count} player view(s), so collecting one hides it");
+            Plugin.Log.LogInfo($"[Snowflakes] {menu.mode}: initialized {done} pickup(s) for {huds.Count} player HUD(s), so collecting one hides it");
         }
     }
 }

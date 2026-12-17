@@ -6,9 +6,9 @@ using UnityEngine;
 
 namespace TrickyMaddnessLevelHook
 {
-    // RaceLine.GetDistance(pos) is a linear scan over every segment with no
+    // RaceLine.Distance(pos) is a linear scan over every segment with no
     // early-out, and LevelManager.FixedUpdate calls it for every rider from every
-    // PlayerView's UpdateRacePosition each physics step. On a whole-mountain chain
+    // per-view UpdateRacePosition each physics step. On a whole-mountain chain
     // (thousands of race-line points, 50 Hz) that alone measured 16.7 ms/frame —
     // the largest single cost on the map. The line cannot be thinned: its density
     // is respawn-marker density (ssx/CLAUDE.md). So the SCAN is replaced, not the
@@ -64,9 +64,9 @@ namespace TrickyMaddnessLevelHook
             {
                 _p[i] = rl.points[i].position;
                 var sg = (RaceLine.Segment)segs[i];
-                _nrm[i] = sg.GetNormal();
-                _len[i] = sg.GetLength();
-                _dist[i] = sg.GetDistance();
+                _nrm[i] = sg.Normal();
+                _len[i] = sg.Length();
+                _dist[i] = sg.Distance();
                 Vector3 q = _p[i] + _nrm[i] * _len[i];
                 minX = Mathf.Min(minX, Mathf.Min(_p[i].x, q.x)); maxX = Mathf.Max(maxX, Mathf.Max(_p[i].x, q.x));
                 minZ = Mathf.Min(minZ, Mathf.Min(_p[i].z, q.z)); maxZ = Mathf.Max(maxZ, Mathf.Max(_p[i].z, q.z));
@@ -195,7 +195,7 @@ namespace TrickyMaddnessLevelHook
                 if (!(b == result || (float.IsNaN(b) && float.IsNaN(result))))
                 {
                     _disabled = true;
-                    Plugin.Log.LogError($"[RaceLineIndex] MISMATCH at {position}: grid {result} vs scan {b} — index disabled, stock GetDistance from here on");
+                    Plugin.Log.LogError($"[RaceLineIndex] MISMATCH at {position}: grid {result} vs scan {b} — index disabled, stock Distance from here on");
                     result = b;
                 }
                 else if (idx._selfChecks == 500)
@@ -205,7 +205,8 @@ namespace TrickyMaddnessLevelHook
         }
     }
 
-    [HarmonyPatch(typeof(RaceLine), "GetDistance")]
+    // TM 27451643 renamed GetDistance -> Distance (body unchanged, IL-diffed).
+    [HarmonyPatch(typeof(RaceLine), "Distance")]
     public class RaceLine_GetDistance_Index
     {
         static bool Prefix(RaceLine __instance, Vector3 position, ref float __result)

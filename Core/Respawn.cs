@@ -473,14 +473,20 @@ namespace TrickyMaddnessLevelHook
     //
     //     if (state == Dead) return;
     //     if (hit.collider.gameObject.layer == LayerMask.NameToLayer("OOB")) {
-    //         Respawn(); OnOOB?.Invoke(); return;
+    //         Respawn(PointAhead(transform.position)); OnOOB?.Invoke(); return;
     //     }
     //
-    // Respawn() sets state = Riding, so that early-out can never engage on the rider
-    // it just moved — and Respawn picks the NEAREST respawn marker, which for a rider
-    // standing inside an OOB volume is the marker that puts them back inside it. There
+    // (TM 27451643: Respawn(bool crashed) became Respawn(Transform point) — the caller
+    // now picks the marker. The OOB branch passes PointAhead: nearest marker with a
+    // 2x penalty on markers the rider is already PAST, so it prefers one down-course.
+    // Crash/held respawns pass RespawnPoint(), which searches the last few passed
+    // markers and falls back to NearestPoint (2x penalty on markers AHEAD).)
+    //
+    // Respawn sets state = Riding, so that early-out can never engage on the rider
+    // it just moved — and the nearest marker, for a rider standing inside an OOB
+    // volume, can be the one that puts them back inside it. There
     // is no cooldown, so the whole cycle re-runs on the next contact, i.e. every
-    // rendered frame. Measured: 2817 respawns in 114 s for a single rider.
+    // rendered frame. Measured (≤ 27173662): 2817 respawns in 114 s for a single rider.
     //
     // SSX3 reset zones are what they hit: SSXImporter.EmitResetZone emits every
     // Mdl_Resetzone* instance as a SOLID (isTrigger = false) layer-10 BoxCollider,
@@ -517,9 +523,13 @@ namespace TrickyMaddnessLevelHook
         }
     }
 
-    // On custom maps AISnowboarder.GetSteeringInput calls Snowboarder.Respawn()
+    // Up to TM 27173662, AISnowboarder.GetSteeringInput called Snowboarder.Respawn()
     // directly after 1.5s of pathlessness, bypassing CanRespawn() — during the
-    // countdown that launches AI off the start line. Block Respawn while the
+    // countdown that launched AI off the start line. Since 27451643 it only sets
+    // `lost`, and the respawn goes through Simulate's CanRespawn() gate (false while
+    // state == Starting), so the AI case is now covered by the game itself; the
+    // block stays because the OOB branch above still calls Respawn with no
+    // CanRespawn() check. Block Respawn while the
     // custom scene is in its Starting state; built-in levels
     // (LoadedAssetBundle == "") are untouched, and once the countdown releases
     // (state != Starting) everything behaves as stock. Deliberately mode-blind.
@@ -586,7 +596,8 @@ namespace TrickyMaddnessLevelHook
             ResetLandingPrediction(__instance);
         }
 
-        // The game's Respawn sets timeToGround = -1 but never calls ResetCaster, so the
+        // The game's Respawn sets timeToGround = -1 but never calls ResetCaster (still
+        // true of Respawn(Transform) in 27451643, IL-read), so the
         // landing-prediction ghost is still sitting wherever the rider's LAST flight was
         // predicted to end. The first airborne frame after the respawn resumes that old
         // cast, adopts its landing as airAlignTarget and slerps the rider toward it — a

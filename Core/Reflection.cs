@@ -40,14 +40,11 @@ namespace TrickyMaddnessLevelHook
         static readonly System.Reflection.FieldInfo fSnowflakes =
             AccessTools.Field(typeof(LevelManager), "snowflakes");
 
-        // TM 27171580 moved the HUD into a per-player PlayerHUD, spawned by a
-        // PlayerView, so the speed label is reached through the prefab chain
-        // LevelManager.playerViewPrefab -> PlayerView.hudPrefab -> PlayerHUD.speedLabel.
-        static readonly System.Reflection.FieldInfo fPlayerViewPrefab =
-            AccessTools.Field(typeof(LevelManager), "playerViewPrefab");
-
+        // TM 27171580 moved the HUD into a per-player PlayerHUD; TM 27451643 deleted
+        // PlayerView and moved its prefabs onto LevelManager (CreateView builds each
+        // view), so the speed label is LevelManager.hudPrefab -> PlayerHUD.speedLabel.
         static readonly System.Reflection.FieldInfo fHudPrefab =
-            AccessTools.Field(typeof(PlayerView), "hudPrefab");
+            AccessTools.Field(typeof(LevelManager), "hudPrefab");
 
         static readonly System.Reflection.FieldInfo fSpeedLabel =
             AccessTools.Field(typeof(PlayerHUD), "speedLabel");
@@ -57,10 +54,10 @@ namespace TrickyMaddnessLevelHook
         static readonly System.Reflection.FieldInfo fFallingSnow =
             AccessTools.Field(typeof(LevelManager), "fallingSnow");
 
-        // TM 27171580 moved the prefab onto PlayerView (one snow per split-screen view);
-        // read it off LevelManager.playerViewPrefab.
+        // One snow per split-screen view, instantiated by LevelManager.CreateView from
+        // this prefab (on PlayerView in 27171580, back on LevelManager since 27451643).
         static readonly System.Reflection.FieldInfo fFallingSnowPrefab =
-            AccessTools.Field(typeof(PlayerView), "fallingSnowPrefab");
+            AccessTools.Field(typeof(LevelManager), "fallingSnowPrefab");
 
         // TM build 25617730 replaced pathsParent/dividersParent (flat 2D AIPath
         // polylines under a transform) with one AIPathNetwork of 3D spline volumes.

@@ -97,10 +97,10 @@ namespace TrickyMaddnessLevelHook
         // Builds a solid (non-convex) MeshCollider along the rail's segment line —
         // the built-in-authentic setup: built-in rails are plain solid MeshColliders
         // on the same GameObject as the Rail component. Rail segment positions are
-        // rail-GO-LOCAL (Rail.GetClosestPosition works in local space), so the mesh
+        // rail-GO-LOCAL (Rail.ClosestPosition works in local space), so the mesh
         // is built in local space too. Each consecutive segment pair becomes a thin
         // box: top face ON the a-b line (the game snaps the rider to
-        // GetClosestPosition + up*radius, so the surface must sit exactly there),
+        // ClosestPosition + up*radius, so the surface must sit exactly there),
         // extruded 0.2 m straight down. Solid is safe: GroundLayers/CastLayerMask
         // exclude layer 9, so ground/side casts can never see these.
         private static bool BuildRailCollider(GameObject railGO, List<Rail.Segment> segments)
@@ -110,7 +110,7 @@ namespace TrickyMaddnessLevelHook
             // wider strip is an easier target to land/jump onto. Widened from
             // 0.125 (0.25 m) to 0.25 (0.5 m) at user request. The top face stays
             // pinned to the a-b rail line (do NOT raise it — the rider is snapped
-            // to GetClosestPosition + up*radius, so the surface must sit there);
+            // to ClosestPosition + up*radius, so the surface must sit there);
             // only the width grows. Tunable if it feels too grabby / too narrow.
             //
             // SCALE with WorldScale (MECHANICS_DIAGNOSIS Bug 1): the rail MESH is
@@ -332,7 +332,7 @@ namespace TrickyMaddnessLevelHook
             foreach (var other in Plugin.HookRails)
             {
                 if (other == null || other == rail) continue;
-                Vector3 onOther = other.GetClosestPosition(endPos, out int otherEnd, out Quaternion otherRot, out _);
+                Vector3 onOther = other.ClosestPosition(endPos, out int otherEnd, out Quaternion otherRot, out _);
                 if ((onOther - endPos).sqrMagnitude > tolerance * tolerance) continue;
                 Vector3 otherFwd = otherRot * Vector3.forward;
                 float align = Vector3.Dot(endFwd, otherFwd);
@@ -342,7 +342,7 @@ namespace TrickyMaddnessLevelHook
                 if (otherEnd == otherDirection) continue;
 
                 // Join at the rider's CURRENT spot, not the end — same line, so seamless.
-                other.GetClosestPosition(__instance.transform.position, out _, out _, out float otherDistance);
+                other.ClosestPosition(__instance.transform.position, out _, out _, out float otherDistance);
                 fRail.SetValue(__instance, other);
                 fRailDistance.SetValue(__instance, otherDistance);
                 fRailDirection.SetValue(__instance, otherDirection);

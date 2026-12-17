@@ -29,9 +29,8 @@ namespace TrickyMaddnessLevelHook
         {
             if (fFallingSnow == null || fFallingSnowPrefab == null)
             { why = "this TM build has no LevelManager.fallingSnow"; return false; }
-            var view = fPlayerViewPrefab == null ? null : fPlayerViewPrefab.GetValue(lm) as PlayerView;
-            var prefab = view == null ? null : fFallingSnowPrefab.GetValue(view) as GameObject;
-            if (prefab == null) { why = "PlayerView.fallingSnowPrefab is null"; return false; }
+            var prefab = fFallingSnowPrefab.GetValue(lm) as GameObject;
+            if (prefab == null) { why = "LevelManager.fallingSnowPrefab is null"; return false; }
             var go = Instantiate(prefab);
             var fs = go.GetComponent("FallingSnow");
             if (fs == null) { Destroy(go); why = "fallingSnowPrefab has no FallingSnow"; return false; }
