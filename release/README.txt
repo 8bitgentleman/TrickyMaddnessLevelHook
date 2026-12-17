@@ -1,4 +1,4 @@
-Tricky Madness Level Hook v2.21.0 — required for every custom map pack
+Tricky Madness Level Hook v2.22.0 — required for every custom map pack
 ========================================================================
 
 This is the plugin that makes custom map packs (SSX Tricky Ports, SSX 3 Ports,
@@ -49,6 +49,33 @@ WHAT IT DOES
   - Shows a proper thumbnail image for each course on the level-select screen,
     with an optional grid layout (grouped by source game) for once you've got
     a lot of custom courses installed.
+
+WHAT'S NEW IN v2.22.0
+---------------------
+  WORKS WITH THE CURRENT TRICKY MADNESS AGAIN. The last two game updates
+  (early and mid December) each moved things this plugin hooks into, and
+  2.21.0 stopped working properly with them: custom maps failed to load,
+  grabbed pickups stayed on screen, and on the newest update the speed label
+  and falling snow went missing. 2.22.0 follows both updates. Needs the
+  current game.
+
+  Also fixed:
+  - A rider respawned onto the edge of a ledge no longer falls forever, and
+    no longer wrecks over and over on landing after a respawn.
+  - Computer riders no longer turn round on some courses and circle in one
+    spot for the rest of the race.
+  - Pausing while a rider is in the air no longer wrecks them when you
+    unpause.
+  - Long courses with lots of breakable objects run much smoother (the SSX
+    On Tour chain went from about 15 to about 35 frames a second).
+  - If a future game update breaks one part of this plugin, the rest keeps
+    working and the log says which part failed. Before, one broken part
+    could silently switch off everything after it.
+  - The load watchdog and sky fixes no longer stop working on a default
+    BepInEx setup.
+
+  No map pack needs re-downloading. Upgrading from 2.21.0: copy over both
+  DLLs.
 
 WHAT'S NEW IN v2.21.0
 ---------------------
