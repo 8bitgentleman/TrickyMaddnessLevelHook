@@ -1,7 +1,7 @@
 # LevelHook — runtime invariants
 
 <!-- tm-build-stamp -->
-> **RE'd against Tricky Madness build `26514993`** (v3.0, Unity 2022.3.62f3, `Assembly-CSharp.dll` sha256 `2821f2b3…80f623`).
+> **RE'd against Tricky Madness build `27484041`** (v3.0, Unity 2022.3.62f3, `Assembly-CSharp.dll` sha256 `d5ed84ab…655fe8`).
 > Findings below are true of **that** build. TM is in active development — run `python3 tm_re_baseline.py check`
 > to see what a newer build moved before trusting any of it (`tm_baseline/README.md`).
 <!-- /tm-build-stamp -->
