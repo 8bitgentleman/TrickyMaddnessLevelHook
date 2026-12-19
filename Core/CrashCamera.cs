@@ -79,11 +79,19 @@ namespace TrickyMaddnessLevelHook
         // Private on Snowboarder; the game's own OOB branch calls it.
         static readonly MethodInfo mRespawn =
             AccessTools.Method(typeof(Snowboarder), "Respawn", new[] { typeof(Transform) });
+        static readonly FieldInfo fController =
+            AccessTools.Field(typeof(Snowboarder), "snowboardController");
 
         [HarmonyPostfix]
         public static void Postfix(Snowboarder __instance)
         {
-            if (__instance == null || mRespawn == null || string.IsNullOrEmpty(Plugin.LoadedAssetBundle)) return;
+            if (__instance == null || mRespawn == null || fController == null) return;
+            if (string.IsNullOrEmpty(Plugin.LoadedAssetBundle)) return;
+            // CPU riders only. The player's way out of a crash is the stock one —
+            // hold respawn once deathTimer passes 1.5 s — and respawning them for
+            // it skipped that and felt far faster than the base game (playtest
+            // 2026-12-19). The camera clamp above is what fixes the player's view.
+            if (!(fController.GetValue(__instance) is AISnowboarder)) return;
             // Same gate as the game's own respawn input: dead, not finished.
             if (!__instance.Dead() || !__instance.CanRespawn()) return;
             Vector3 ground;
