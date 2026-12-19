@@ -1,4 +1,4 @@
-Tricky Madness Level Hook v2.22.0 — required for every custom map pack
+Tricky Madness Level Hook v2.23.0 — required for every custom map pack
 ========================================================================
 
 This is the plugin that makes custom map packs (SSX Tricky Ports, SSX 3 Ports,
@@ -49,6 +49,29 @@ WHAT IT DOES
   - Shows a proper thumbnail image for each course on the level-select screen,
     with an optional grid layout (grouped by source game) for once you've got
     a lot of custom courses installed.
+
+WHAT'S NEW IN v2.23.0
+---------------------
+  WORKS WITH THE TRICKY MADNESS UPDATE OF DECEMBER 17. That update changed
+  how the game sets up its falling snow, and on custom maps the snow broke and
+  filled the game's log with an error on every frame. Falling snow works
+  again, and the snow-amount setting now changes how much snow you see.
+
+  Also fixed:
+  - Crashing on a custom map feels like the base game again: the player is no
+    longer respawned instantly when they fall (computer riders still are), and
+    the crash camera stays with your rider instead of trailing off the course.
+    A rider whose ragdoll flies off the course is now brought back.
+  - Computer riders that get stuck circling in one spot are wrecked and
+    respawned after a few seconds, so they rejoin the race. Turn it off with
+    AIStuckGuard = false in the [Gameplay] section of the config.
+  - Very long courses run smoother (the SSX On Tour chain spent most of each
+    frame on three bits of bookkeeping that are now much cheaper), and riders
+    no longer bounce back and forth where two rails meet in a V.
+  - HYPERyuki courses no longer log an error for every physics prop.
+
+  No map pack needs re-downloading. Upgrading from 2.22.0: copy over both
+  DLLs.
 
 WHAT'S NEW IN v2.22.0
 ---------------------
