@@ -89,6 +89,7 @@ namespace TrickyMaddnessLevelHook
             // guarantees OnDestroy runs and the report is written on level exit.
             _inst = go.AddComponent<PerfHarness>();
             _inst._ownerKey = key;
+            FrameProfiler.Install();
             // Say so at the START of the run. Otherwise the only evidence recording
             // ever happened is a line printed on the way out, i.e. after the lap
             // that was supposed to be measured is already unrepeatable.
@@ -124,6 +125,63 @@ namespace TrickyMaddnessLevelHook
             TrackRoutes();
             TrackTricks();
             TrackBoost();
+            TrackFrames();
+        }
+
+        // Real-time frame cost with the player's position, every 5 s of wall clock.
+        // Telemetry's CSV is game time per physics step, so it cannot show a frame-
+        // rate collapse at all: below ~25 fps TM goes slow-motion and the CSV just
+        // gets sparser in real time. This is the only line that says WHERE it slowed.
+        float _frameAcc, _frameWorst, _frameNext;
+        int _frameN;
+        Vector3 _frameWorstAt;
+        Snowboarder _framePlayer;
+        float _framePlayerRetry;
+
+        void TrackFrames()
+        {
+            float dt = Time.unscaledDeltaTime;
+            if (_framePlayer == null && Time.unscaledTime >= _framePlayerRetry)
+            {
+                _framePlayerRetry = Time.unscaledTime + 2f;
+                var lm = FindObjectOfType<LevelManager>();
+                _framePlayer = lm != null ? Traverse.Create(lm).Field("player").GetValue() as Snowboarder : null;
+            }
+            var player = _framePlayer;
+            _frameAcc += dt; _frameN++;
+            if (dt > _frameWorst) { _frameWorst = dt; if (player != null) _frameWorstAt = player.transform.position; }
+            if (Time.unscaledTime < _frameNext) return;
+            _frameNext = Time.unscaledTime + 5f;
+            if (_frameN > 0 && player != null)
+            {
+                var p = player.transform.position;
+                float avg = _frameAcc / _frameN;
+                Plugin.Log.LogInfo($"[Perf] frames: avg {avg * 1000f:F1} ms ({1f / avg:F0} fps), worst "
+                    + $"{_frameWorst * 1000f:F0} ms at ({_frameWorstAt.x:F0},{_frameWorstAt.y:F0},{_frameWorstAt.z:F0}); "
+                    + $"player ({p.x:F0},{p.y:F0},{p.z:F0}) marker {NearestRaceMarker(p)}/{Plugin.RaceLineRespawns.Count}; "
+                    + $"riders {Riders().Length}, rigidbodies awake {CountAwake()}"
+                    + FrameProfiler.TakeReport(_frameN));
+            }
+            _frameAcc = 0f; _frameN = 0; _frameWorst = 0f;
+        }
+
+        static int NearestRaceMarker(Vector3 p)
+        {
+            var m = Plugin.RaceLineRespawns; int best = -1; float bd = float.MaxValue;
+            for (int i = 0; i < m.Count; i++)
+            {
+                if (m[i] == null) continue;
+                float d = (m[i].position - p).sqrMagnitude;
+                if (d < bd) { bd = d; best = i; }
+            }
+            return best;
+        }
+
+        static int CountAwake()
+        {
+            int n = 0;
+            foreach (var rb in FindObjectsOfType<Rigidbody>()) if (!rb.IsSleeping()) n++;
+            return n;
         }
 
         // Which AIPath3D each AI rider is on, sampled twice a second: the only
@@ -942,6 +1000,7 @@ namespace TrickyMaddnessLevelHook
 
         void OnDestroy()
         {
+            FrameProfiler.Uninstall();
             // Both halves report on the way out — the scene dying is what guarantees
             // this runs at all — but each only when its own switch armed it, so a
             // telemetry run does not bury its CSV line under a respawn report.

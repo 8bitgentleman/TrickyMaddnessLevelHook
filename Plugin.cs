@@ -1,4 +1,4 @@
-using BepInEx;
+﻿using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -495,6 +495,7 @@ namespace TrickyMaddnessLevelHook
             // Launch flags first, so an editor playtest run overrides whatever the
             // config happens to hold rather than fighting it.
             string cliMap = ParseLaunchArgs();
+            if (LaunchMuteRequested()) CoroutineHost.Run(LaunchMuteLoop());
             if (TestPin != null && !string.IsNullOrEmpty(cliMap)) TestPinMap = cliMap;
             if (TestPin != null)
                 Log.LogWarning(TestPinMap != null
