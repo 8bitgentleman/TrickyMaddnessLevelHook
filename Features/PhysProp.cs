@@ -49,7 +49,12 @@ namespace TrickyMaddnessLevelHook
                         Log.LogDebug($"[PhysProps] '{propGO.name}' skipped: {(col == null ? "no collider" : "non-convex MeshCollider")}");
                         continue;
                     }
-                    propGO.AddComponent<Rigidbody>();
+                    // A bundle may ship its own Rigidbody carrying the source game's mass
+                    // (Instances.json "PhysMass"); reuse it — a second AddComponent<Rigidbody>
+                    // fails (one per GO) and logs an error. isKinematic is cleared in case a
+                    // map ever saves one kinematic.
+                    var rb = propGO.GetComponent<Rigidbody>() ?? propGO.AddComponent<Rigidbody>();
+                    rb.isKinematic = false;
                     var prop = propGO.AddComponent<PhysicsProp>();
                     propGO.layer = 15;
                     SetGameField(fPropSoundName, "PhysicsProp.soundName", prop, "");
