@@ -18,28 +18,35 @@ namespace TrickyMaddnessLevelHook
 {
     public partial class Plugin
     {
-        // TM's own weather snow for "SnowFX_" maps. The levelmanager prefab carries a
-        // fallingSnowPrefab (ParticleSystem + FallingSnow + the game's snowflake material)
-        // that the game never instantiates — the official courses put a copy in the scene
-        // and point LevelManager.fallingSnow at it, and LevelManager.Start binds it to the
-        // camera and player. We do the same before Start runs, so a custom map gets TM's
-        // look plus its speed/boost smear and roof cut-off. The component is looked up by
-        // name so this method still JITs on a TM build without the type; false = fall back.
+        // TM's own weather snow for "SnowFX_" maps. Since TM 27171580 the snow you see is
+        // per-view: LevelManager.CreateView (run from Start) instantiates fallingSnowPrefab
+        // and Initializes it to that view's rider and camera. LevelManager.fallingSnow is
+        // only a scene-placed template TM switches off, and since 27484041 it does so in
+        // Awake, which runs inside our Instantiate of game/levelmanager, before we could set
+        // it. An active, never-Initialized FallingSnow throws in Update every frame, so we
+        // never spawn a live copy: we give this LevelManager instance a scaled template to
+        // clone instead. It sits under an inactive holder so it never wakes on its own; the
+        // clones CreateView parents under the LevelManager are active. The component is
+        // looked up by name so this method still JITs on a TM build without the type;
+        // false = fall back.
         static bool TrySpawnTmSnow(LevelManager lm, float intensity, out string why)
         {
-            if (fFallingSnow == null || fFallingSnowPrefab == null)
-            { why = "this TM build has no LevelManager.fallingSnow"; return false; }
+            if (fFallingSnowPrefab == null)
+            { why = "this TM build has no LevelManager.fallingSnowPrefab"; return false; }
             var prefab = fFallingSnowPrefab.GetValue(lm) as GameObject;
             if (prefab == null) { why = "LevelManager.fallingSnowPrefab is null"; return false; }
-            var go = Instantiate(prefab);
-            var fs = go.GetComponent("FallingSnow");
-            if (fs == null) { Destroy(go); why = "fallingSnowPrefab has no FallingSnow"; return false; }
+            var holder = new GameObject("TmSnowTemplate");
+            holder.SetActive(false);
+            holder.transform.SetParent(lm.transform, false);
+            var go = Instantiate(prefab, holder.transform);
+            go.name = prefab.name;
+            if (go.GetComponent("FallingSnow") == null) { Destroy(holder); why = "fallingSnowPrefab has no FallingSnow"; return false; }
             // Same clamp and meaning as SnowFall: snowIntensity scales emission and cap.
             intensity = Mathf.Clamp(intensity, 0.05f, 8f);
             // TM 26365637 split the effect into near/far (+ blizzard) child systems, so
             // the root may carry none: scale every system under the prefab.
             var systems = go.GetComponentsInChildren<ParticleSystem>(true);
-            if (systems.Length == 0) { Destroy(go); why = "fallingSnowPrefab has no ParticleSystem"; return false; }
+            if (systems.Length == 0) { Destroy(holder); why = "fallingSnowPrefab has no ParticleSystem"; return false; }
             float rate = 0f; int cap = 0;
             foreach (var ps in systems)
             {
@@ -49,7 +56,7 @@ namespace TrickyMaddnessLevelHook
                 em.rateOverTimeMultiplier *= intensity;
                 rate += em.rateOverTimeMultiplier; cap += main.maxParticles;
             }
-            fFallingSnow.SetValue(lm, fs);
+            fFallingSnowPrefab.SetValue(lm, go);
             why = $"intensity {intensity:F2}, {systems.Length} system(s), rate {rate:F0}/s, cap {cap}";
             return true;
         }

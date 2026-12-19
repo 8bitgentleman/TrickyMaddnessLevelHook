@@ -49,13 +49,10 @@ namespace TrickyMaddnessLevelHook
         static readonly System.Reflection.FieldInfo fSpeedLabel =
             AccessTools.Field(typeof(PlayerHUD), "speedLabel");
 
-        // TM build 25638975 added weather snow. Null on older builds — TrySpawnTmSnow
-        // then falls back to the Hook's own SnowFall, so neither is ERROR-logged.
-        static readonly System.Reflection.FieldInfo fFallingSnow =
-            AccessTools.Field(typeof(LevelManager), "fallingSnow");
-
         // One snow per split-screen view, instantiated by LevelManager.CreateView from
         // this prefab (on PlayerView in 27171580, back on LevelManager since 27451643).
+        // TrySpawnTmSnow swaps in a scaled copy. Null on builds before 25638975 (no
+        // weather snow): it then falls back to the Hook's own SnowFall.
         static readonly System.Reflection.FieldInfo fFallingSnowPrefab =
             AccessTools.Field(typeof(LevelManager), "fallingSnowPrefab");
 
