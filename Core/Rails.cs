@@ -343,6 +343,18 @@ namespace TrickyMaddnessLevelHook
 
                 // Join at the rider's CURRENT spot, not the end — same line, so seamless.
                 other.ClosestPosition(__instance.transform.position, out _, out _, out float otherDistance);
+
+                // Only if the other rail carries the rider past where this one stops.
+                // Two rails converging on one tip (a V — On Tour vb1 wood_9163/9203)
+                // each have their end lying on the other, and the endpoint test above
+                // misses it by a hair: the rider was handed back and forth ~25×/s for
+                // 40 s, each try scanning every rail in the chain (68 ms/frame).
+                var otherData = other.GetComponent<RailInstanceData>();
+                if (otherData == null || otherData.segments == null || otherData.segments.Count < 2) continue;
+                float otherLength = otherData.segments[otherData.segments.Count - 1].distance;
+                float otherRemaining = otherDirection > 0 ? otherLength - otherDistance : otherDistance;
+                if (otherRemaining <= remaining + tolerance) continue;
+
                 fRail.SetValue(__instance, other);
                 fRailDistance.SetValue(__instance, otherDistance);
                 fRailDirection.SetValue(__instance, otherDirection);
