@@ -1,4 +1,4 @@
-﻿using BepInEx;
+using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -82,6 +82,10 @@ namespace TrickyMaddnessLevelHook
         internal static ConfigEntry<bool> airborneStuckGuard;
 
         internal static ConfigEntry<float> airborneStuckSeconds;
+
+        internal static ConfigEntry<bool> aiStuckGuard;
+
+        internal static ConfigEntry<float> aiStuckSeconds;
 
         // Fine-tune multiplier on the skydome's auto-fit (feature 13). SkydomeFollow
         // sizes the dome to ~95% of the camera far-clip plane each frame so it envelops
@@ -356,6 +360,17 @@ namespace TrickyMaddnessLevelHook
                 "nowhere. A healthy descent covers ~60 units a second, so this is " +
                 "~5x clear of anything actually racing. A judgement call, not a " +
                 "measured one: raise it if a legitimate trick is ever cut short.");
+            aiStuckGuard = Config.Bind("Gameplay", "AIStuckGuard", true,
+                "Wreck a COM rider that has stopped making progress, so the ordinary " +
+                "respawn carries it on. Catches the COM that is still riding — " +
+                "circling in a hollow, grinding a wall — which no respawn and no " +
+                "other watchdog ever sees (Big Race: two COM lost ~11 minutes each " +
+                "in one hollow). COM riders only, custom maps only.");
+            aiStuckSeconds = Config.Bind("Gameplay", "AIStuckSeconds", 8f,
+                "Seconds per window in which a COM rider must cover at least 50 units " +
+                "of NET travel, or AIStuckGuard wrecks it. The slowest healthy COM " +
+                "seen averaged ~30 u/s (~240 u per window). A judgement call, not a " +
+                "measured one.");
             mapPhysicsRate = Config.Bind("Gameplay", "MapPhysicsRate", true,
                 "Honour a custom map's 'physicshz <n>' sidecar header, which lets a " +
                 "very large map ask to run physics at a lower tick rate than the " +

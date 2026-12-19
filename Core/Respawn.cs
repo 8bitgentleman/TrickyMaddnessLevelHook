@@ -406,6 +406,7 @@ namespace TrickyMaddnessLevelHook
             // Outside the race-line block on purpose: the wedge watchdog needs no
             // markers, so it must still be cleared on a map that has no race line.
             Snowboarder_AirborneStuckGuard.ResetState();
+            Snowboarder_AIProgressGuard.ResetState();
             ResetGameState();
             if (TempRaceLine != null && TempRaceLine.points != null && TempRaceLine.points.Count >= 2)
             {
@@ -1049,7 +1050,7 @@ namespace TrickyMaddnessLevelHook
         }
 
         // Diagnostic only — never a gate. See the ⚠️ on the class.
-        static string Describe(Snowboarder sb, int state)
+        internal static string Describe(Snowboarder sb, int state)
         {
             string nm = state == 1 ? "Grounded" : state == 2 ? "Airborne"
                       : state == 3 ? "Grinding" : state.ToString();
@@ -1071,7 +1072,7 @@ namespace TrickyMaddnessLevelHook
         // Deliberately does NOT sort by ClosestPoint: that throws on the non-convex
         // MeshColliders the terrain is made of, and the resulting error storm is
         // what buries the useful lines in Player.log.
-        static string Nearby(Snowboarder sb, Vector3 p)
+        internal static string Nearby(Snowboarder sb, Vector3 p)
         {
             var hits = Physics.OverlapSphere(p, 12f, ~0, QueryTriggerInteraction.Collide);
             if (hits == null || hits.Length == 0) return "nothing within 12u";
@@ -1090,6 +1091,85 @@ namespace TrickyMaddnessLevelHook
                 return $"nothing within 12u but its own {own} collider(s) — not held by "
                      + "geometry, look at the rider's own state";
             return $"{string.Join(", ", names.ToArray())} (+{own} own)";
+        }
+    }
+
+    // The COM rider who is still riding and has stopped racing.
+    //
+    // Big Race, TM 27173662: two of the seven COM spent ~11 minutes each in one
+    // hollow of wr3's side geometry, Grounded at 3–30 u/s, circling. They never
+    // wrecked and never left the AI path, so neither the game's pathless respawn,
+    // the loop guards (both fire off a Respawn) nor the airborne watchdog above
+    // (Grounded is exempt there, on purpose, for the player) ever saw them. Those
+    // two finished with half the field's mean speed, which is most of "the COM are
+    // slow and far behind". Two more sat 5–6 minutes in two other spots.
+    //
+    // AI riders only — `snowboardController is AISnowboarder`, the game's own test.
+    // A player who stops does so on purpose; a COM never does once the gun has gone.
+    // Wrecks the rider, so the ordinary Respawn path (fall clamp, crash loop guard
+    // escalating forward on a repeat) carries them out — this adds no teleport of
+    // its own. Custom maps only, like the watchdog above.
+    [HarmonyPatch(typeof(Snowboarder), "FixedUpdate")]
+    public class Snowboarder_AIProgressGuard
+    {
+        class Win { public Vector3 anchor; public float t; }
+        static readonly Dictionary<int, Win> _win = new Dictionary<int, Win>();
+        static string _loggedScene;
+
+        // The perf harness's own "not racing" threshold (PerfHarness.StuckNet), so
+        // what this acts on is exactly what that report counts. The slowest COM in
+        // the run averaged ~30 u/s, i.e. ~240 u per default window, ~5x clear.
+        const float StuckNet = 50f;
+
+        static readonly System.Reflection.FieldInfo fState =
+            AccessTools.Field(typeof(Snowboarder), "state");
+        static readonly System.Reflection.FieldInfo fController =
+            AccessTools.Field(typeof(Snowboarder), "snowboardController");
+        static readonly System.Reflection.MethodInfo mDie =
+            AccessTools.Method(typeof(Snowboarder), "Die");
+
+        public static void ResetState() { _win.Clear(); _loggedScene = null; }
+
+        [HarmonyPostfix]
+        public static void Postfix(Snowboarder __instance)
+        {
+            if (!Plugin.aiStuckGuard.Value || __instance == null) return;
+            if (string.IsNullOrEmpty(Plugin.LoadedAssetBundle)) return;
+            if (fState == null || fController == null || mDie == null) return;
+            if (!(fController.GetValue(__instance) is AISnowboarder)) return;
+
+            int id = __instance.GetInstanceID();
+            var menu = MenuManager.instance;
+            if (menu != null && menu.paused) { _win.Remove(id); return; }
+            object s = fState.GetValue(__instance);
+            int state = s == null ? -1 : Convert.ToInt32(s);
+            // Starting (grid), Dead (mid-respawn), Done (finished) are still on
+            // purpose; a respawn restarts the window from where they land.
+            if (state == 0 || state == 4 || state == 5 || state < 0) { _win.Remove(id); return; }
+
+            Vector3 p = __instance.transform.position;
+            Win w;
+            if (!_win.TryGetValue(id, out w)) { _win[id] = new Win { anchor = p }; return; }
+            w.t += Time.fixedDeltaTime;
+            if (w.t < Plugin.aiStuckSeconds.Value) return;
+            float net = (p - w.anchor).magnitude;
+            w.anchor = p;
+            w.t = 0f;
+            if (net >= StuckNet) return;
+
+            string detail = Snowboarder_AirborneStuckGuard.Describe(__instance, state)
+                + " net " + net.ToString("F1") + " in " + Plugin.aiStuckSeconds.Value + "s near "
+                + Snowboarder_AirborneStuckGuard.Nearby(__instance, p);
+            mDie.Invoke(__instance, null);
+            string scene = Plugin.CustomSceneName();
+            if (_loggedScene != scene)
+            {
+                _loggedScene = scene;
+                Plugin.Log.LogInfo($"[Stuck] COM progress guard active on '{scene}' — a COM "
+                    + $"rider that covers under {StuckNet} u in {Plugin.aiStuckSeconds.Value}s "
+                    + "is wrecked so the respawn carries it on");
+            }
+            Plugin.Log.LogInfo($"[Stuck] COM not racing, wrecked: {__instance.name} [{id}] at {p} {detail}");
         }
     }
 }
