@@ -481,7 +481,9 @@ namespace TrickyMaddnessLevelHook
     // now picks the marker. The OOB branch passes PointAhead: nearest marker with a
     // 2x penalty on markers the rider is already PAST, so it prefers one down-course.
     // Crash/held respawns pass RespawnPoint(), which searches the last few passed
-    // markers and falls back to NearestPoint (2x penalty on markers AHEAD).)
+    // markers and falls back to NearestPoint (2x penalty on markers AHEAD).
+    // TM 27655088: Respawn() takes nothing again and always picks
+    // PointAhead(transform.position), crashes included; RespawnPoint is gone.)
     //
     // Respawn sets state = Riding, so that early-out can never engage on the rider
     // it just moved — and the nearest marker, for a rider standing inside an OOB
@@ -598,7 +600,7 @@ namespace TrickyMaddnessLevelHook
         }
 
         // The game's Respawn sets timeToGround = -1 but never calls ResetCaster (still
-        // true of Respawn(Transform) in 27451643, IL-read), so the
+        // true of Respawn() in 27655088, IL-read), so the
         // landing-prediction ghost is still sitting wherever the rider's LAST flight was
         // predicted to end. The first airborne frame after the respawn resumes that old
         // cast, adopts its landing as airAlignTarget and slerps the rider toward it — a

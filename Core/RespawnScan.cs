@@ -23,6 +23,8 @@ namespace TrickyMaddnessLevelHook
         static readonly System.Reflection.FieldInfo fSbRespawnParent = AccessTools.Field(typeof(Snowboarder), "respawnPointsParent");
         static readonly System.Reflection.FieldInfo fSbPassedPoints = AccessTools.Field(typeof(Snowboarder), "passedPoints");
 
+        internal static bool HasRespawnScanLoop { get { return fSbPassedPoints != null; } }
+
         static Transform _rsParent;
         static int _rsCount = -1;
         static Vector3[] _rsPos = new Vector3[0];
@@ -74,6 +76,10 @@ namespace TrickyMaddnessLevelHook
     [HarmonyPatch(typeof(Snowboarder), "Simulate")]
     public class Snowboarder_Simulate_RespawnScan
     {
+        // TM 27655088 dropped passedPoints and the marker loop with it, so there is
+        // nothing to speed up. The patch is still needed on 27171580..27484041.
+        static bool Prepare() { return Plugin.HasRespawnScanLoop; }
+
         [HarmonyTranspiler]
         public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {

@@ -76,9 +76,18 @@ namespace TrickyMaddnessLevelHook
         const float MaxDrop = 40f;
         const float MaxReach = 80f;
 
-        // Private on Snowboarder; the game's own OOB branch calls it.
+        // Private on Snowboarder; the game's own OOB branch calls it. Takes the target
+        // marker up to TM 27484041; since 27655088 it takes nothing and picks
+        // PointAhead(transform.position) itself. Looked up without argument types so
+        // one DLL works on both.
         static readonly MethodInfo mRespawn =
-            AccessTools.Method(typeof(Snowboarder), "Respawn", new[] { typeof(Transform) });
+            AccessTools.Method(typeof(Snowboarder), "Respawn");
+        static readonly bool respawnTakesPoint =
+            mRespawn != null && mRespawn.GetParameters().Length == 1;
+
+        // Set only around our own Respawn() call, so the marker it picks for itself is
+        // chosen from the last contact instead of the rider (Snowboarder_PointAhead_Aim).
+        internal static Vector3? AimFrom;
         static readonly FieldInfo fController =
             AccessTools.Field(typeof(Snowboarder), "snowboardController");
 
@@ -112,7 +121,22 @@ namespace TrickyMaddnessLevelHook
             Plugin.Log.LogInfo($"[Respawn] crash kill floor: {__instance.name} "
                 + $"[{__instance.GetInstanceID()}] ragdoll {(dropped ? "fell" : "flung")} "
                 + $"{d.magnitude:0} m from last contact {ground} -> respawn");
-            mRespawn.Invoke(__instance, new object[] { to });
+            if (respawnTakesPoint) { mRespawn.Invoke(__instance, new object[] { to }); return; }
+            AimFrom = ground;
+            try { mRespawn.Invoke(__instance, null); }
+            finally { AimFrom = null; }
+        }
+    }
+
+    // Inert except inside Snowboarder_CrashKillFloor's own Respawn() call.
+    [HarmonyPatch(typeof(Snowboarder), "PointAhead")]
+    public class Snowboarder_PointAhead_Aim
+    {
+        [HarmonyPrefix]
+        public static void Prefix(ref Vector3 __0)
+        {
+            if (Snowboarder_CrashKillFloor.AimFrom.HasValue)
+                __0 = Snowboarder_CrashKillFloor.AimFrom.Value;
         }
     }
 }
