@@ -1,4 +1,4 @@
-Tricky Madness Level Hook v2.23.0 — required for every custom map pack
+Tricky Madness Level Hook v2.23.1 — required for every custom map pack
 ========================================================================
 
 This is the plugin that makes custom map packs (SSX Tricky Ports, SSX 3 Ports,
@@ -49,6 +49,17 @@ WHAT IT DOES
   - Shows a proper thumbnail image for each course on the level-select screen,
     with an optional grid layout (grouped by source game) for once you've got
     a lot of custom courses installed.
+
+WHAT'S NEW IN v2.23.1
+---------------------
+  WORKS WITH THE LATE DECEMBER TRICKY MADNESS UPDATE, the one that added new
+  split-screen layouts and song names. That update changed how the game
+  respawns riders, and 2.23.0 could no longer bring back a computer rider
+  whose crash threw them off a custom course. Now it does again.
+
+  Nothing else changed, and it still works with the previous game version.
+  No map pack needs re-downloading. Upgrading from 2.23.0: copy over both
+  DLLs.
 
 WHAT'S NEW IN v2.23.0
 ---------------------
